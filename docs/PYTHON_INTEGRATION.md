@@ -58,6 +58,12 @@ cold download estimate. The reference required no handwritten glue.
    **Unsupported** means a check has no applicable hook or scenario.
    **Inconclusive** means execution or observation could not complete.
 
+When a connected check fails or cannot be verified, **Copy for LLM** creates a
+reviewable repair prompt with the affected check, normalized observations where
+available, and the minimized sequence for confirmed discovery findings. The
+prompt excludes credentials, application paths, identifiers and raw payloads.
+Review the text before sharing it with an external assistant.
+
 Full mode sends the same synthetic event twice and checks any configured
 payment record, order status, fulfillment count, and refund balance after
 each delivery. It does not execute a refund or test recovery or concurrency.

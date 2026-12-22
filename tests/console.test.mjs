@@ -50,6 +50,10 @@ test("explores, inspects a causal node, compares, and reloads stored evidence", 
     await page.getByText(/Command (copied|selected)/).waitFor();
     await page.getByRole("button", { name: "Check Connection" }).click();
     await page.getByText(/No application is connected to this dashboard/).waitFor();
+    await page.getByText("Preview repair prompt", {exact:true}).click();
+    await page.getByText(/INCONCLUSIVE request/).waitFor();
+    await page.getByRole("button", {name:"Copy for LLM"}).click();
+    await page.getByText(/Repair prompt (copied|selected)/).waitFor();
     assert.equal(await page.getByRole("button", { name: "Run Tests" }).isEnabled(), false);
     await page.locator("#integration > summary").click();
     await page.getByText("Repeated payment notification", { exact: true }).click();
@@ -137,6 +141,40 @@ test("checks a connected local app and explains unsupported outcomes", async () 
     await page.getByText("11 unsupported", { exact: true }).waitFor();
     assert.equal(await page.locator("#integration-result .check-state[data-status=unsupported]").count(), 11);
     await page.getByText("Stripe sandbox verification was not run.").waitFor();
+    assert.equal(await page.getByRole("button", {name:"Copy for LLM"}).count(), 0);
+    // A synthetic failure response exercises the sanitized copy UI; the actual reference above passed.
+    const connection = await (await page.request.get(origin + "/api/integration")).json();
+    await page.route("**/api/integration/test", route => route.fulfill({json: {
+      connection, results: [{check:"read_fulfillments", stage:"repeat_webhook_acceptance", status:"fail", expected:1, observed:2, detail:"SENSITIVE_FIXTURE_MARKER"},
+        {check:"read_refunds", status:"unsupported"}, {check:"read_payment", status:"inconclusive"}], sandbox_status:"not_run"
+    }}));
+    await page.getByRole("button", {name:"Run Tests"}).click();
+    await page.getByRole("button", {name:"Copy for LLM"}).waitFor();
+    await page.getByText("Preview repair prompt", {exact:true}).click();
+    const prompt = await page.locator('.repair-context pre').innerText();
+    assert.match(prompt, /FAIL read_fulfillments.*expected 1, observed 2/);
+    assert.match(prompt, /INCONCLUSIVE read_payment/);
+    assert.match(prompt, /Unsupported checks: 1/);
+    assert.doesNotMatch(prompt, /SENSITIVE_FIXTURE_MARKER|127\.0\.0\.1/);
+    await page.getByRole("button", {name:"Copy for LLM"}).click();
+    await page.getByText(/Repair prompt (copied|selected)/).waitFor();
+    // Discovery confirmation provides the minimized replay sequence and normalized outcomes.
+    await page.unroute("**/api/integration/test");
+    const discoveryConnection = {...connection, level:"full", discovery:{scoped_reset:true, reset_hooks:true, declaration_valid:true, declared_operations:["order","charge","deliver","duplicate"]}};
+    await page.route("**/api/integration", route => route.fulfill({json:discoveryConnection}));
+    const invariant = {id:"exactly_once_fulfillment", expected:1, observed:2, status:"fail"};
+    const minimized = {actions:["order","charge","deliver","duplicate"],invariants:[invariant]};
+    await page.route("**/api/integration/discover", route => route.fulfill({json:{connection:discoveryConnection,
+      results:[{check:"exactly_once_fulfillment",status:"fail"}], findings:[{invariant:invariant.id, original:minimized,minimized,confirmation:minimized}],
+      exploration:{paths:4,observed_states:4,failing_paths:1,reason:"path_limit"}, requests_used:30, sandbox_status:"not_run"}}));
+    await page.getByRole("button", {name:"Check Connection"}).click();
+    await page.getByRole("button", {name:"Run Discovery"}).click();
+    await page.getByRole("button", {name:"Copy for LLM"}).waitFor();
+    await page.getByText("Preview repair prompt", {exact:true}).click();
+    const discoveryPrompt = await page.locator('.repair-context pre').innerText();
+    assert.match(discoveryPrompt, /Confirmed discovery failure: exactly_once_fulfillment/);
+    assert.match(discoveryPrompt, /--replay order charge deliver duplicate/);
+
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
   } finally {
@@ -149,5 +187,42 @@ test("checks a connected local app and explains unsupported outcomes", async () 
       }
     }
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("public demo shows the fixed synthetic experiment without local controls", async () => {
+  const socket = await port();
+  const origin = "http://127.0.0.1:" + socket;
+  const bin = process.env.FAULTLINE_BIN || ".venv/bin/faultline";
+  const server = spawn(join(dirname(bin), "python"), ["-m", "uvicorn", "faultline.public_demo:app", "--host", "127.0.0.1", "--port", String(socket)], {stdio:"ignore"});
+  let browser;
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      if (await fetch(origin + "/api/health").then(r => r.ok).catch(() => false)) { ready = true; break; }
+      await delay(100);
+    }
+    assert.ok(ready);
+    browser = await chromium.launch(process.env.CHROME_CHANNEL ? {channel:process.env.CHROME_CHANNEL} : {});
+    const page = await browser.newPage({viewport:{width:1280,height:900},colorScheme:"light"});
+    const errors = [], requests = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("request", request => requests.push(request.url()));
+    await page.goto(origin);
+    await page.getByText("Public simulation only.",{exact:true}).waitFor();
+    assert.equal(await page.getByRole("button",{name:"Check Connection"}).count(),0);
+    await page.getByRole("button",{name:"Try a Demo"}).click();
+    await page.getByRole("heading",{name:"One order could ship twice"}).waitFor();
+    await page.getByRole("row",{name:/Store with known bugs 1 actual \/ 1 expected 1 2/}).waitFor();
+    await page.getByRole("row",{name:/Store with safeguards 1 actual \/ 1 expected 1 1/}).waitFor();
+    await page.getByRole("heading",{name:"What happened, step by step"}).waitFor();
+    assert.ok(!requests.some(url => /\/api\/(integration|runs|failures|explorations)/.test(url)));
+    assert.deepEqual(errors,[]);
+  } finally {
+    await browser?.close();
+    if (server.pid && server.exitCode === null) {
+      const stop = new Promise(resolve => server.once("exit", resolve));
+      server.kill(); await stop;
+    }
   }
 });

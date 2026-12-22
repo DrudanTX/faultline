@@ -67,6 +67,7 @@ const actionLabels = {
   refund: "Request refund", reconcile: "Reconcile payment records", inspect: "Inspect state"
 };
 const money = (amount, currency = "usd") => new Intl.NumberFormat("en-US", {style: "currency", currency: currency.toUpperCase()}).format(amount / 100);
+const publicDemo = document.body.dataset.mode === "public-demo";
 let selection = 0;
 
 function impact(outcome) {
@@ -88,7 +89,9 @@ async function api(path, options) {
       response.status === 404 && path.startsWith("/api/integration") ? "No application is connected to this dashboard. Start the dashboard with the project command in step 4." :
       response.status === 422 ? "Check your test settings. The fault limit must fit within the maximum sequence length." :
       typeof body.detail === "string" ? body.detail : "The request could not be completed. Try again.";
-    throw new Error(message);
+    const error = new Error(message);
+    error.httpStatus = response.status;
+    throw error;
   }
   return response.json();
 }
@@ -457,7 +460,7 @@ function showFailure(finding, demoComparison) {
   const outcome = run.invariants.find(row => row.id === finding.invariant);
   const attempts = el("p", finding.attempts + " minimization attempts" +
     (finding.minimization_budget_exhausted ? " · budget reached" : ""));
-  const command = commandBlock("faultline reproduce " + finding.id, "replay command");
+  const command = commandBlock(publicDemo ? "faultline demo" : "faultline reproduce " + finding.id, "replay command");
   const [title, consequence] = impact(outcome);
   const comparisons = el("div");
   const comparisonEvidence = el("div");
@@ -475,7 +478,7 @@ function showFailure(finding, demoComparison) {
   const compare = el("button", "Compare both sample stores");
   const regression = link("Download generated regression test (pytest)", "/api/failures/" + finding.id + "/regression");
   const tools = el("div", undefined, "toolbar");
-  if (!demoComparison) tools.append(compare);
+  if (!demoComparison && !publicDemo) tools.append(compare);
 
   compare.addEventListener("click", async () => {
     compare.disabled = true;
@@ -495,7 +498,8 @@ function showFailure(finding, demoComparison) {
     disclose("Detailed invariant results", run.invariants),
     comparisonEvidence,
     disclose("Full causal trace (JSON)", run.trace),
-    el("h3", "Replay command"), command, regression);
+    el("h3", publicDemo ? "Run this demo locally" : "Replay command"), command);
+  if (!publicDemo) technical.append(regression);
   const count = finding.original.actions.length + " → " + run.actions.length + " steps after minimization";
   const minimized = el("details");
   minimized.append(el("summary", count), schedules(finding), attempts);
@@ -509,7 +513,7 @@ function showFailure(finding, demoComparison) {
     el("h3", "What happened, step by step"), chronologicalTimeline(run, outcome),
     el("h3", "What to investigate"), el("p", outcome.id === "exactly_once_fulfillment" && outcome.expected === 0 ? "Consider checking that the provider confirms successful payment and the order matches before recording fulfillment." : suggestedFixes[outcome.id] ?? "Review the recorded payment and application state against the expected outcome."),
     el("p", "These are possible approaches. Confirm a fix against your application's actual behavior and regression tests.", "hint"),
-    minimized, sandboxEvidence(finding), technical);
+    minimized, ...(publicDemo ? [] : [sandboxEvidence(finding)]), technical);
 }
 
 function showRun(run) {
@@ -517,7 +521,7 @@ function showRun(run) {
   const metrics = el("div", undefined, "metrics");
   for (const [label, value] of [
     ["Paths executed", run.summary.paths], ["Unique states", run.summary.states],
-    ["States pruned", run.summary.pruned], ["Saved findings", run.findings.length]
+    ["States pruned", run.summary.pruned], [publicDemo ? "Findings" : "Saved findings", run.findings.length]
   ]) {
     const metric = el("div", undefined, "metric");
     metric.append(el("strong", value), label);
@@ -525,7 +529,8 @@ function showRun(run) {
   }
   const choices = el("div", undefined, "finding-list");
   const toolbar = el("div", undefined, "toolbar");
-  toolbar.append(link("Export JSON", "/api/reports/" + run.id),
+  if (publicDemo) toolbar.append(link("View simulation report (JSON)", "/api/demo"));
+  else toolbar.append(link("Export JSON", "/api/reports/" + run.id),
     link("HTML report", "/api/reports/" + run.id + "?format=html"));
   const info = (storeNames[run.target] ?? human(run.target)) + " · " + human(run.algorithm) + " · seed " + run.seed + " · " +
     human(run.summary.reason);
@@ -537,7 +542,7 @@ function showRun(run) {
   resultTitle.id = "results-title";
   summary.classList.remove("empty-state");
   summary.replaceChildren(resultTitle,
-    el("p", run.summary.paths + " test sequences explored · Local simulation"),
+    el("p", run.summary.paths + " test sequences explored · " + (publicDemo ? "Public synthetic simulation" : "Local simulation")),
     el("p", run.findings.length ? "Faultline found " + run.findings.length + (run.findings.length === 1 ? " reproducible failure." : " reproducible failures.") + " Open a finding to understand the result." : "No failures were observed within this test budget. Other sequences may still reveal issues."), details);
   byId("finding").hidden = true;
   if (!run.findings.length) {
@@ -606,6 +611,24 @@ async function launch(path, payload, pending) {
   }
 }
 
+if (publicDemo) {
+  byId("demo").addEventListener("click", async () => {
+    const button = byId("demo");
+    button.disabled = true;
+    byId("summary").setAttribute("aria-busy", "true");
+    setStatus(byId("status"), "Loading the bounded sample simulation and comparing both stores…");
+    try {
+      showRun(await api("/api/demo"));
+      setStatus(byId("status"), "Sample simulation complete. Comparison ready.");
+      focusSection(byId("summary"));
+    } catch (error) {
+      setStatus(byId("status"), "The public demo could not load. Try again in a moment.", true);
+    } finally {
+      byId("summary").removeAttribute("aria-busy");
+      button.disabled = false;
+    }
+  });
+} else {
 byId("demo").addEventListener("click", () =>
   launch("/api/demo", {}, "Trying payment interruptions, shortening a failing sequence, and comparing the two stores…"));
 
@@ -621,6 +644,8 @@ byId("explore").addEventListener("submit", event => {
 });
 
 showHistory(true).catch(error => { byId("status").textContent = error.message; });
+
+}
 const integrationCheck = byId("connection-check");
 const integrationRun = byId("integration-run");
 const integrationDiscover = byId("integration-discover");
@@ -645,6 +670,89 @@ function checkList(rows) {
   const list = el("ul", undefined, "check-list");
   list.append(...rows.map(describeCheck));
   return list;
+}
+
+const repairHints = {
+  configuration: "Review faultline.yaml and run faultline init for an isolated local project.",
+  operator_authorization: "Check that the operator explicitly authorized the local test instance.",
+  isolated_local_target: "Check the loopback health route and the isolated test-mode marker.",
+  webhook_route: "Check the configured notification route and POST method.",
+  test_signing_secret: "Verify both processes use the same private test signing secret, without sharing its value.",
+  adapter_shape: "Review the trusted Python adapter and supported hook signatures.",
+  sandbox_configuration: "Check sandbox-only configuration and explicit opt-in locally.",
+  connection: "Check the configured loopback address, running test instance and local networking.",
+  webhook_acceptance: "Review webhook signature verification, event parsing and handler response codes.",
+  repeat_webhook_acceptance: "Review handling of the same event ID delivered repeatedly and ensure it is safe to acknowledge.",
+  read_payment: "Compare the stored payment amount, currency, identifier and status against the synthetic provider expectation.",
+  read_order: "Review the order-state transition after a successful notification.",
+  read_fulfillments: "Review the fulfillment side effect and its uniqueness by order ID.",
+  read_refunds: "Review the recorded refund balance against expected provider facts.",
+  payment_record_consistency: "Review payment persistence and the adapter's read-only probe.",
+  execution: "Check the test instance, adapter errors, request budget and scoped cleanup locally.",
+  worker: "Check the local worker, adapter execution time and scoped cleanup locally.",
+  discovery: "Check explicit authorization, full simulation mode, declared operations and verified scoped reset.",
+  request: "Check local dashboard availability, start it with faultline dashboard --project . from the app directory, and verify that no other experiment is running."
+};
+
+function safeRepairValue(value) {
+  if (typeof value === "boolean" || (Number.isSafeInteger(value) && Math.abs(value) <= 1000000)) return String(value);
+  if (["paid", "pending", "awaiting_event", "failed", "succeeded", "other", "other status", "invalid count"].includes(value)) return value;
+  return "unavailable";
+}
+
+function repairContext(data, action) {
+  const status = data.connection ?? data;
+  const rows = [...(status.checks ?? []), ...(data.results ?? [])];
+  const actionable = rows.filter(row => ["fail", "inconclusive", "skipped"].includes(String(row.status).toLowerCase()));
+  if (!actionable.length && !data.findings?.length) return null;
+  const lines = ["Help diagnose and fix these Faultline connected-application findings.",
+    "Use the application's source and local tests to establish the root cause. Suggest targeted changes and a regression test. Preserve webhook signature verification, sandbox-only credentials, local isolation, request limits and scoped reset. Never use live payments or expose secrets.",
+    "", "Faultline run: " + ({check: "connection validation", test: "fixed notification checks", discover: "bounded automated discovery"}[action] ?? "connected application check")];
+  if (["fastapi", "flask", "django", "other"].includes(status.framework)) lines.push("Framework: " + status.framework);
+  if (["simulation", "sandbox"].includes(status.mode)) lines.push("Mode: " + (status.mode === "simulation" ? "local synthetic payment simulation" : "Stripe sandbox event replay"));
+  if (["basic", "full"].includes(status.level)) lines.push("Adapter level: " + status.level);
+  lines.push("", "Checks requiring attention:");
+  for (const row of actionable) {
+    const check = row.check;
+    const operation = typeof check === "string" && check.startsWith("operation:") ? check.slice(10) : null;
+    const name = Object.hasOwn(checkNames, check) || Object.hasOwn(repairHints, check) || Object.hasOwn(suggestedFixes, check) ? check :
+      operation && Object.hasOwn(actionLabels, operation) ? "operation:" + operation : "unrecognized_check";
+    const outcome = String(row.status).toLowerCase();
+    let line = `- ${outcome.toUpperCase()} ${name}`;
+    if (["webhook_acceptance", "repeat_webhook_acceptance"].includes(row.stage)) line += " (after " + row.stage + ")";
+    if (Number.isInteger(row.http_status) && row.http_status >= 100 && row.http_status <= 599) line += ": HTTP " + row.http_status;
+    if (Object.hasOwn(row, "expected")) line += "; expected " + safeRepairValue(row.expected) + ", observed " + safeRepairValue(row.observed);
+    const hint = repairHints[name] ?? suggestedFixes[name];
+    if (hint) line += ". Investigate: " + hint;
+    lines.push(line);
+  }
+  for (const finding of data.findings ?? []) {
+    if (!Object.hasOwn(suggestedFixes, finding.invariant) && !Object.hasOwn(repairHints, finding.invariant)) continue;
+    const actions = finding.minimized?.actions;
+    const outcome = finding.minimized?.invariants?.find(row => row.id === finding.invariant && row.status === "fail");
+    if (!outcome || !Array.isArray(actions) || actions.length > 8 || !actions.every(op => Object.hasOwn(actionLabels, op))) continue;
+    lines.push("", "Confirmed discovery failure: " + finding.invariant,
+      "Minimized sequence: " + actions.join(" → "),
+      "Expected: " + safeRepairValue(outcome.expected) + "; observed: " + safeRepairValue(outcome.observed),
+      "Local replay: faultline discover --authorize-discovery --replay " + actions.join(" "));
+  }
+  const unsupported = rows.filter(row => String(row.status).toLowerCase() === "unsupported").length;
+  lines.push("", "Unsupported checks: " + unsupported + " (coverage gaps). Inconclusive and skipped checks require further verification. Do not infer defects from those outcomes.",
+    "Review the actual application and validate any proposed fix in the isolated environment. This prompt intentionally omits raw payloads, paths, identifiers and credentials.");
+  return lines.join("\n");
+}
+
+function repairPanel(data, action) {
+  const prompt = repairContext(data, action);
+  if (!prompt) return null;
+  const wrapper = el("section", undefined, "context-note repair-context");
+  const button = el("button", "Copy for LLM", "secondary");
+  button.type = "button";
+  button.dataset.copy = prompt;
+  button.dataset.copyKind = "repair";
+  wrapper.append(el("h3", "Get help fixing these issues"), el("p", "Copy a sanitized prompt with the failed checks, possible causes and available replay evidence. Review it before sharing with an LLM."), button,
+    detailSection("Preview repair prompt", el("pre", prompt)));
+  return wrapper;
 }
 
 function discoveryDetails(data) {
@@ -695,6 +803,8 @@ function showIntegration(data, action = "check") {
     output.push(el("h3", "Connection could not be verified", "status-error"));
     output.push(el("p", "Confirm the local server is running, the project is configured, and the test signing secret is set."));
   }
+  const repair = repairPanel(data, action);
+  if (repair) output.push(repair);
   if (diagnostics.length) output.push(el("h3", "Connection checks"), checkList(diagnostics));
   if (outcomes.length) {
     const tally = el("div", undefined, "result-tally");
@@ -743,12 +853,14 @@ async function integrationRequest(action) {
     const path = action === "check" ? "/api/integration" : "/api/integration/" + action;
     showIntegration(await api(path, action === "check" ? undefined : options), action);
   } catch (error) {
-    integrationResult.replaceChildren(el("h3", "Connection needs attention", "status-error"), el("p", error.message));
+    const repair = repairPanel({results: [{check: "request", status: "inconclusive", http_status: error.httpStatus}]}, action);
+    integrationResult.replaceChildren(el("h3", "Connection needs attention", "status-error"), el("p", error.message), repair);
   } finally {
     integrationResult.removeAttribute("aria-busy");
     integrationCheck.disabled = false;
   }
 }
+if (!publicDemo) {
 integrationCheck.addEventListener("click", () => integrationRequest("check"));
 integrationRun.addEventListener("click", () => integrationRequest("test"));
 integrationDiscover.addEventListener("click", () => integrationRequest("discover"));
@@ -758,6 +870,8 @@ byId("connect").addEventListener("click", () => {
   focusSection(section);
 });
 
+}
+
 document.addEventListener("click", async event => {
   const button = event.target.closest("button[data-copy]");
   if (!button) return;
@@ -765,16 +879,18 @@ document.addEventListener("click", async event => {
   try {
     await navigator.clipboard.writeText(text);
     button.textContent = "Copied";
-    byId("copy-status").textContent = "Command copied to clipboard.";
+    byId("copy-status").textContent = button.dataset.copyKind === "repair" ? "Repair prompt copied to clipboard." : "Command copied to clipboard.";
   } catch {
-    const code = button.parentElement.querySelector("code");
+    const repair = button.closest(".repair-context");
+    if (repair) repair.querySelector("details").open = true;
+    const code = repair ? repair.querySelector("pre") : button.parentElement.querySelector("code");
     const selection = window.getSelection();
     const range = document.createRange();
     range.selectNodeContents(code);
     selection.removeAllRanges();
     selection.addRange(range);
     button.textContent = "Selected";
-    byId("copy-status").textContent = "Command selected. Use your keyboard copy shortcut.";
+    byId("copy-status").textContent = (repair ? "Repair prompt" : "Command") + " selected. Use your keyboard copy shortcut.";
   }
 });
 

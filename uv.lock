@@ -281,10 +281,12 @@ wheels = [
 name = "faultline"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "fastapi" },
+]
 
 [package.optional-dependencies]
 console = [
-    { name = "fastapi" },
     { name = "uvicorn" },
 ]
 dev = [
@@ -305,7 +307,7 @@ yaml = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastapi", marker = "extra == 'console'", specifier = ">=0.115,<1" },
+    { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.28,<1" },
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6,<7" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.15,<3" },

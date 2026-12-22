@@ -163,3 +163,11 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 }
 
 .run-id { display: block; color: var(--muted); font: 11px/1.5 var(--mono); margin-top: 4px; }
+
+.repair-context { padding: 12px; }
+.repair-context h3 { margin: 0 0 8px; }
+.repair-context button { margin-top: 12px; }
+.repair-context pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.action-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 4px; text-decoration: none; }
+.action-link:hover { background: var(--selected); }

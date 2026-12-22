@@ -77,3 +77,5 @@ processes. Keep the existing trusted-adapter and isolated-environment boundary.
 
 Report suspected security flaws to the repository owner privately through an
 agreed channel. Include sanitized evidence and version information.
+
+The optional public Vercel entrypoint (`faultline.public_demo`) serves only a cached, fixed synthetic demo, scenario descriptions and explicitly selected assets. It does not mount the loopback operator API, accept state-changing requests, connect to applications, store run records, or invoke Stripe. The full local console remains bound to localhost.

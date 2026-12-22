@@ -109,6 +109,18 @@ def test_fastapi_reference_cli_workflow(tmp_path, monkeypatch):
         report = (tmp_path / result["report"]).read_text()
         assert key not in report
         assert json.loads(report)["sandbox_status"] == "not_run"
+        adapter_path = tmp_path / "faultline_adapter.py"
+        original_adapter = adapter_path.read_text()
+        adapter_path.write_text(
+            original_adapter + "\n\ndef read_fulfillments(client, order):\n    return 2\n"
+        )
+        failed = run_project(tmp_path, "test")
+        mismatches = [row for row in failed["results"] if row["check"] == "read_fulfillments"]
+        assert all(
+            row["status"] == "fail" and row["expected"] == 1 and row["observed"] == 2
+            for row in mismatches
+        )
+        adapter_path.write_text(original_adapter)
         cfg = tmp_path / "faultline.yaml"
         cfg.write_text(json.dumps({**json.loads(cfg.read_text()), "level": "basic"}))
         basic = run_project(tmp_path, "test")

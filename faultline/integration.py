@@ -430,7 +430,25 @@ def tested(root: Path, config: Config, event_id: str | None = None) -> dict[str,
             else:
                 actual = probe(LocalReadProbe(client), order)
                 result = "pass" if type(actual) is type(value) and actual == value else "fail"
-            rows.append({"check": hook, "stage": check, "status": result})
+            row: dict[str, Any] = {"check": hook, "stage": check, "status": result}
+            if result == "fail":
+                # Report only bounded, non-identifying observations, never raw adapter values.
+                if hook == "read_payment":
+                    row.update(expected=True, observed=False)
+                elif hook == "read_order":
+                    observed: int | str = (
+                        actual
+                        if type(actual) is str
+                        and actual in {"paid", "pending", "awaiting_event", "failed"}
+                        else "other status"
+                    )
+                    row.update(expected=value, observed=observed)
+                else:
+                    observed = (
+                        actual if type(actual) is int and 0 <= actual <= 1000000 else "invalid count"
+                    )
+                    row.update(expected=value, observed=observed)
+            rows.append(row)
     rows.extend(
         {"check": name, "status": "unsupported"}
         for name in ("recovery", "refund_execution", "concurrent_delivery")

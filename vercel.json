@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "faultline/public_demo.py": {
+      "maxDuration": 10,
+      "excludeFiles": "{tests/**,examples/**,evidence/**,docs/**,.github/**,.faultline/**,.env*,faultline/static/index.html}"
+    }
+  }
+}

@@ -41,8 +41,8 @@ expected and actual outcomes, the minimized schedule, and the causal graph.
 For a native installation without uv, create an environment with
 `python3.12 -m venv .venv`, activate it, and run
 `python -m pip install -e '.[console,yaml,sandbox,dev]'`.
-The uv installation uses the checked-in lock. The minimal engine needs only the
-Python standard library. On macOS, use the arm64 or Intel Python build for your
+The uv installation uses the checked-in lock. The core engine itself uses only the
+Python standard library; FastAPI serves the local console and the separate public demo. On macOS, use the arm64 or Intel Python build for your
 machine. A loopback-published container configuration is provided under
 `compose.yml`; its Docker build has not been verified on this machine.
 
@@ -58,6 +58,13 @@ The first and fourth commands intentionally exit with status 1 when they confirm
 a violation. Other exit codes are 0 for successful command completion, 2 for
 invalid configuration, 3 for I/O failure, and 4 for blocked, awaiting, or
 unsupported sandbox verification.
+
+## Public demo
+
+The Vercel deployment has a separate read-only entrypoint. It exposes only a fixed
+500-path synthetic experiment, public assets, and scenario descriptions. It does
+not accept application targets, credentials, webhooks, or custom experiment budgets.
+Use the local console for connected application testing and genuine sandbox verification.
 
 ## Connect an application
 

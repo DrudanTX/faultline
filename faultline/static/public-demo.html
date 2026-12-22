@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faultline · Public payment reliability demo</title>
+  <link rel="stylesheet" href="/assets/console.css">
+  <script src="/assets/console.js" defer></script>
+</head>
+<body data-mode="public-demo">
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <header>
+    <a class="wordmark" href="/" aria-label="Faultline home"><span class="mark" aria-hidden="true"></span>Faultline</a>
+    <span class="subtitle">Payment reliability console</span>
+    <span class="mode"><i aria-hidden="true"></i> Public simulation</span>
+  </header>
+  <main id="main">
+    <section class="intro" aria-labelledby="intro-title">
+      <h1 id="intro-title">Find payment bugs before customers do</h1>
+      <p>A payment can succeed even when an online store loses the confirmation. Retrying a payment or receiving the same notification twice can lead to extra charges or shipments.</p>
+      <p>Faultline explores combinations of payment interruptions, identifies incorrect outcomes, and minimizes the sequence needed to reproduce the issue.</p>
+      <div class="workflow-grid">
+        <section class="workflow">
+          <h2>Try a Demo</h2>
+          <p>Run the fixed, automated sample-store experiment. Explore the discovered failure, its chronological timeline and the comparison with a store that has payment safeguards.</p>
+          <button id="demo" type="button" class="primary">Try a Demo</button>
+          <small>500 bounded synthetic sequences. No credentials required.</small>
+        </section>
+        <section class="workflow">
+          <h2>Connect Your Application</h2>
+          <p>Install Faultline locally for authorized testing of your own applications, recorded evidence and opt-in Stripe sandbox verification.</p>
+          <a class="secondary action-link" href="https://github.com/DrudanTX/faultline#connect-an-application">Get Faultline locally</a>
+          <small>Connected application testing runs on your own computer.</small>
+        </section>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p id="copy-status" class="status" role="status"></p>
+      <p class="mode-note"><strong>Public simulation only.</strong> The hosted site runs a fixed synthetic experiment. It accepts no application targets, payment credentials, or webhook deliveries. The local tool supports additional authorized testing.</p>
+    </section>
+    <div class="layout">
+      <aside aria-label="Sample scenarios">
+        <section class="panel">
+          <h2>What can go wrong?</h2>
+          <p class="hint">Explore the built-in scenarios available in the local tool.</p>
+          <div id="scenarios"><p>Loading scenarios…</p></div>
+        </section>
+      </aside>
+      <section class="workspace" aria-label="Simulation results">
+        <section class="panel empty-state" id="summary" aria-labelledby="results-title"><h2 id="results-title">Your demo results will appear here</h2><p>Choose Try a Demo to inspect a discovered payment reliability issue and compare expected and actual outcomes.</p></section>
+        <section class="panel" id="finding" hidden></section>
+      </section>
+    </div>
+  </main>
+  <footer><a href="https://github.com/DrudanTX/faultline">GitHub source</a> <span>·</span> <a href="https://github.com/DrudanTX/faultline/blob/main/docs/CASE_STUDIES.md">Verified Stripe and Pay case studies</a></footer>
+</body>
+</html>

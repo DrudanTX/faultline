@@ -8,10 +8,10 @@ version = "0.1.0"
 description = "Discover payment failures before your customers do."
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = []
+dependencies = ["fastapi>=0.115,<1"]
 
 [project.optional-dependencies]
-console = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1"]
+console = ["uvicorn>=0.34,<1"]
 sandbox = ["stripe>=13,<16"]
 yaml = ["pydantic>=2.10,<3", "PyYAML>=6.0.2,<7"]
 dev = ["pytest>=8,<10", "hypothesis>=6,<7", "ruff>=0.11,<1", "mypy>=1.15,<3", "httpx>=0.28,<1", "types-PyYAML>=6,<7"]
@@ -34,3 +34,6 @@ line-length = 105
 files = ["faultline"]
 check_untyped_defs = true
 warn_unused_ignores = true
+
+[tool.vercel]
+entrypoint = "faultline.public_demo:app"

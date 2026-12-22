@@ -65,6 +65,10 @@ The CLI and console consume the same evidence artifacts.
 
 - The connected dashboard exposes bounded simulation discovery through an explicit Run Discovery button, using the existing worker and shared API job guard.
 
+- Connected failure reports now offer a sanitized, copyable LLM repair prompt with bounded observations and minimized replay commands. Unsupported-only passing runs do not offer a repair prompt.
+
+- Added a separate public, read-only synthetic demo entrypoint for Vercel. Local operator routes and security restrictions remain unchanged.
+
 ## Next implementation task
 
 The first external integration is complete for a disposable Pay test harness.
