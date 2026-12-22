@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+# These exact strings are deliberately synthetic signing credentials used by local tests.
+[[allowlists]]
+description = "Known synthetic webhook fixture in test_integration.py"
+condition = "AND"
+paths = ['''^tests/test_integration\.py$''']
+regexTarget = "secret"
+regexes = ['''^whsec_fixture_aabbccdd11$''']
