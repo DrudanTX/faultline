@@ -1,0 +1,92 @@
+{
+  "id": "fe2c7912403c4226875bea828b514b78",
+  "pay_revision": "540d8d834c3ec26feaa45b82591e385811a175db",
+  "customer_id": "cus_Vnh5tG7RGIvFvA",
+  "status": "pass",
+  "checks": [
+    {
+      "stage": "after_pay_charge",
+      "records": [
+        {
+          "charge_id": "ch_3Um5ihCekUCfGlME0AufSXv1",
+          "amount": 4999,
+          "currency": "usd",
+          "status": "succeeded"
+        }
+      ],
+      "invariants": {
+        "charge_count": true,
+        "charge_id": true,
+        "amount": true,
+        "currency": true,
+        "status": true
+      }
+    },
+    {
+      "stage": "first_notification",
+      "records": [
+        {
+          "charge_id": "ch_3Um5ihCekUCfGlME0AufSXv1",
+          "amount": 4999,
+          "currency": "usd",
+          "status": "succeeded"
+        }
+      ],
+      "invariants": {
+        "charge_count": true,
+        "charge_id": true,
+        "amount": true,
+        "currency": true,
+        "status": true
+      },
+      "http_status": 200,
+      "jobs_completed": 1,
+      "jobs_pending": 0,
+      "stripe_requests": 3
+    },
+    {
+      "stage": "repeated_notification",
+      "records": [
+        {
+          "charge_id": "ch_3Um5ihCekUCfGlME0AufSXv1",
+          "amount": 4999,
+          "currency": "usd",
+          "status": "succeeded"
+        }
+      ],
+      "invariants": {
+        "charge_count": true,
+        "charge_id": true,
+        "amount": true,
+        "currency": true,
+        "status": true
+      },
+      "http_status": 200,
+      "jobs_completed": 1,
+      "jobs_pending": 0,
+      "stripe_requests": 3
+    }
+  ],
+  "unsupported": [
+    "fulfillment",
+    "refunds",
+    "concurrent_delivery",
+    "timeout_after_capture"
+  ],
+  "provider": {
+    "payment_id": "pi_3Um5ihCekUCfGlME0E0n4WyX",
+    "livemode": false,
+    "charge_id": "ch_3Um5ihCekUCfGlME0AufSXv1",
+    "amount": 4999,
+    "currency": "usd",
+    "status": "succeeded"
+  },
+  "stripe_event": {
+    "id": "evt_3Um5ihCekUCfGlME0tEPPMO8",
+    "type": "payment_intent.succeeded",
+    "source": "stripe_api",
+    "delivery": "local_rails_test_signature"
+  },
+  "faultline_stripe_requests": 4,
+  "pay_stripe_requests": 8
+}

@@ -1,0 +1,1495 @@
+{
+  "host": "macOS-26.6.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "python": "3.12.16",
+  "path_budget": 300,
+  "defect_oracles": {
+    "duplicate fulfillment": "event_idempotency",
+    "multiple captures": "no_duplicate_payment",
+    "refund accounting": "refund_consistency",
+    "stale order status": "valid_paid_state"
+  },
+  "methods": {
+    "predefined": {
+      "median_paths_per_sec": 37437.2130532716,
+      "p95_elapsed_seconds": 0.008618216868489981,
+      "samples": [
+        {
+          "seed": 42,
+          "paths": 300,
+          "states": null,
+          "pruned": null,
+          "seconds": 0.008013417012989521,
+          "first_failure_seconds": 0.00019720802083611488,
+          "paths_per_second": 37437.2130532716,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.0012718751095235348,
+          "length_changes": [
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        },
+        {
+          "seed": 43,
+          "paths": 300,
+          "states": null,
+          "pruned": null,
+          "seconds": 0.008695000084117055,
+          "first_failure_seconds": 9.483308531343937e-05,
+          "paths_per_second": 34502.58736029258,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.001244083046913147,
+          "length_changes": [
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        },
+        {
+          "seed": 44,
+          "paths": 300,
+          "states": null,
+          "pruned": null,
+          "seconds": 0.00756170810200274,
+          "first_failure_seconds": 9.216601029038429e-05,
+          "paths_per_second": 39673.57585788641,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.001362500013783574,
+          "length_changes": [
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        },
+        {
+          "seed": 45,
+          "paths": 300,
+          "states": null,
+          "pruned": null,
+          "seconds": 0.008311084005981684,
+          "first_failure_seconds": 9.691715240478516e-05,
+          "paths_per_second": 36096.37440604413,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.0012189580593258142,
+          "length_changes": [
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        },
+        {
+          "seed": 46,
+          "paths": 300,
+          "states": null,
+          "pruned": null,
+          "seconds": 0.0075188749469816685,
+          "first_failure_seconds": 8.999998681247234e-05,
+          "paths_per_second": 39899.58632314136,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.0013404588680714369,
+          "length_changes": [
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    "bfs": {
+      "median_paths_per_sec": 23969.319573084285,
+      "p95_elapsed_seconds": 0.013997625326737761,
+      "samples": [
+        {
+          "seed": 42,
+          "paths": 300,
+          "states": 191,
+          "pruned": 109,
+          "seconds": 0.012480583041906357,
+          "first_failure_seconds": 0.000543499831110239,
+          "paths_per_second": 24037.33855963962,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.002630125032737851,
+          "length_changes": [
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        },
+        {
+          "seed": 43,
+          "paths": 300,
+          "states": 191,
+          "pruned": 109,
+          "seconds": 0.014166917186230421,
+          "first_failure_seconds": 0.0003586250822991133,
+          "paths_per_second": 21176.096115786288,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.0027097498532384634,
+          "length_changes": [
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        },
+        {
+          "seed": 44,
+          "paths": 300,
+          "states": 191,
+          "pruned": 109,
+          "seconds": 0.012510458007454872,
+          "first_failure_seconds": 0.0003853340167552233,
+          "paths_per_second": 23979.937410863186,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.0026287499349564314,
+          "length_changes": [
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        },
+        {
+          "seed": 45,
+          "paths": 300,
+          "states": 191,
+          "pruned": 109,
+          "seconds": 0.013320457888767123,
+          "first_failure_seconds": 0.00035508302971720695,
+          "paths_per_second": 22521.74831414647,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.002658459125086665,
+          "length_changes": [
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        },
+        {
+          "seed": 46,
+          "paths": 300,
+          "states": 191,
+          "pruned": 109,
+          "seconds": 0.012515999842435122,
+          "first_failure_seconds": 0.0003743749111890793,
+          "paths_per_second": 23969.319573084285,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.0028367501217871904,
+          "length_changes": [
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    "random": {
+      "median_paths_per_sec": 27002.29433860787,
+      "p95_elapsed_seconds": 0.012027266714721919,
+      "samples": [
+        {
+          "seed": 42,
+          "paths": 300,
+          "states": 113,
+          "pruned": 0,
+          "seconds": 0.010638208128511906,
+          "first_failure_seconds": 0.0005342499352991581,
+          "paths_per_second": 28200.237894947502,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.004811458056792617,
+          "length_changes": [
+            [
+              7,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              6,
+              4
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              4
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              8,
+              5
+            ],
+            [
+              6,
+              5
+            ],
+            [
+              6,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              8,
+              5
+            ],
+            [
+              8,
+              5
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        },
+        {
+          "seed": 43,
+          "paths": 300,
+          "states": 124,
+          "pruned": 0,
+          "seconds": 0.011326333042234182,
+          "first_failure_seconds": 0.0003235829062759876,
+          "paths_per_second": 26486.948501456332,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.004131375113502145,
+          "length_changes": [
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              4
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              8,
+              6
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              7,
+              4
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        },
+        {
+          "seed": 44,
+          "paths": 300,
+          "states": 122,
+          "pruned": 0,
+          "seconds": 0.011110167019069195,
+          "first_failure_seconds": 0.00014899997040629387,
+          "paths_per_second": 27002.29433860787,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.005984500050544739,
+          "length_changes": [
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              6,
+              5
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              8,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              7,
+              4
+            ],
+            [
+              7,
+              4
+            ],
+            [
+              8,
+              6
+            ]
+          ]
+        },
+        {
+          "seed": 45,
+          "paths": 300,
+          "states": 117,
+          "pruned": 0,
+          "seconds": 0.01092116697691381,
+          "first_failure_seconds": 0.00025216699577867985,
+          "paths_per_second": 27469.591906631245,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.003371583065018058,
+          "length_changes": [
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              6
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              5
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "seed": 46,
+          "paths": 300,
+          "states": 134,
+          "pruned": 0,
+          "seconds": 0.012202500132843852,
+          "first_failure_seconds": 0.00015562493354082108,
+          "paths_per_second": 24585.12573112208,
+          "detected_oracles": [
+            "event_idempotency",
+            "no_duplicate_payment",
+            "refund_consistency",
+            "valid_paid_state"
+          ],
+          "minimization_seconds": 0.00632904190570116,
+          "length_changes": [
+            [
+              5,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              6,
+              4
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              6,
+              4
+            ],
+            [
+              7,
+              4
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              4
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              6,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              8,
+              4
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "limitation": "Predefined replays repeat a fixed suite. Path counts do not equal operation counts."
+}

@@ -1,0 +1,8 @@
+source "https://rubygems.org"
+
+# The upstream dummy app supports multiple processors and databases. This
+# isolated harness needs only its Rails, Stripe, and SQLite dependencies.
+gem "pay", path: ENV.fetch("FAULTLINE_PAY_CHECKOUT")
+gem "rails", "8.1.4.1"
+gem "stripe", "~> 21.0"
+gem "sqlite3", "2.10.2"

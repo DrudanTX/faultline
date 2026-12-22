@@ -1,0 +1,7 @@
+{
+  "name": "faultline-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test:browser": "node --test tests/console.test.mjs" },
+  "devDependencies": { "playwright": "1.58.2" }
+}

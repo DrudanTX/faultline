@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Faultline run 8476184130a24612a863f1019dd933aa</title><style>body{margin:3rem auto;max-width:76ch;padding:1rem;background:#171a1c;color:#ededed}pre{white-space:pre-wrap;line-height:1.55}</style><main><pre># Faultline run 8476184130a24612a863f1019dd933aa
+
+Target: vulnerable | provider: local
+
+Exploration: {&#x27;paths&#x27;: 500, &#x27;states&#x27;: 23, &#x27;pruned&#x27;: 0, &#x27;reason&#x27;: &#x27;path_limit&#x27;, &#x27;seconds&#x27;: 0.017040791921317577, &#x27;first_failure_seconds&#x27;: 0.0005685829091817141}
+
+Sandbox: local_discovery_only
+
+## event_idempotency
+
+Expected: 1. Observed: 2.
+Original: order → inspect → charge → deliver → duplicate
+Minimized: order → charge → deliver → duplicate
+Minimization attempts: 11
+Replay: faultline reproduce 70b58dc9d38a4dcd90030bf32cba3d78
+Regression: faultline regression generate 70b58dc9d38a4dcd90030bf32cba3d78
+
+Trace (causal parent IDs in brackets)
+
+- n1: order ← []
+- n2: charge ← [&#x27;n1&#x27;]
+- n3: payment.succeeded ← [&#x27;n2&#x27;]
+- n4: deliver ← [&#x27;n1&#x27;]
+- n5: deliver event ← [&#x27;n4&#x27;, &#x27;n3&#x27;]
+- n6: record status ← [&#x27;n5&#x27;]
+- n7: record fulfilled ← [&#x27;n5&#x27;]
+- n8: record processed ← [&#x27;n5&#x27;]
+- n9: duplicate ← [&#x27;n1&#x27;]
+- n10: deliver event ← [&#x27;n9&#x27;, &#x27;n3&#x27;, &#x27;n5&#x27;]
+- n11: record fulfilled ← [&#x27;n10&#x27;]
+
+Evidence
+
+```json
+{
+  &quot;payments&quot;: [
+    {
+      &quot;id&quot;: &quot;sim_pi_1&quot;,
+      &quot;amount&quot;: 4999,
+      &quot;currency&quot;: &quot;usd&quot;,
+      &quot;status&quot;: &quot;succeeded&quot;,
+      &quot;charge_id&quot;: &quot;sim_ch_1&quot;
+    }
+  ],
+  &quot;refunds&quot;: [],
+  &quot;merchant&quot;: {
+    &quot;order&quot;: true,
+    &quot;amount&quot;: 4999,
+    &quot;currency&quot;: &quot;usd&quot;,
+    &quot;status&quot;: &quot;paid&quot;,
+    &quot;payment_id&quot;: &quot;sim_pi_1&quot;,
+    &quot;fulfilled&quot;: [
+      [
+        &quot;sim_evt_1&quot;,
+        &quot;delivery-1&quot;
+      ],
+      [
+        &quot;sim_evt_1&quot;,
+        &quot;delivery-2&quot;
+      ]
+    ],
+    &quot;refund_records&quot;: [],
+    &quot;processed&quot;: [
+      &quot;sim_evt_1&quot;
+    ]
+  }
+}
+```
+</pre></main></html>

@@ -1,0 +1,6 @@
+version: 1
+name: partial-refund
+target: resilient
+amount: 4999
+refund_amount: 1200
+actions: [order, charge, deliver, refund, deliver]

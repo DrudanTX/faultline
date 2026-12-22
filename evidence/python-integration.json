@@ -1,0 +1,123 @@
+{
+  "id": "2c9a9c1a28ba40b981cd00d4ce8f62fa",
+  "connection": {
+    "framework": "fastapi",
+    "address": "http://127.0.0.1:8791",
+    "webhook": "/webhooks/stripe",
+    "level": "full",
+    "mode": "simulation",
+    "checks": [
+      {
+        "check": "configuration",
+        "status": "PASS"
+      },
+      {
+        "check": "operator_authorization",
+        "status": "PASS"
+      },
+      {
+        "check": "isolated_local_target",
+        "status": "PASS",
+        "detail": "Health route must return X-Faultline-Test-Mode: isolated"
+      },
+      {
+        "check": "webhook_route",
+        "status": "PASS",
+        "detail": "Checked with OPTIONS; no webhook was delivered"
+      },
+      {
+        "check": "test_signing_secret",
+        "status": "PASS",
+        "detail": "Set FAULTLINE_TEST_WEBHOOK_SECRET to the isolated app's test signing secret"
+      },
+      {
+        "check": "adapter_shape",
+        "status": "PASS",
+        "detail": "Static check only; hook results are validated during test"
+      }
+    ],
+    "supported": [
+      "webhook_acceptance",
+      "repeat_webhook_acceptance",
+      "read_payment",
+      "read_order",
+      "read_fulfillments",
+      "read_refunds"
+    ],
+    "missing_hooks": [
+      "reset"
+    ]
+  },
+  "results": [
+    {
+      "check": "webhook_acceptance",
+      "status": "pass",
+      "http_status": 200
+    },
+    {
+      "check": "read_payment",
+      "stage": "webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "read_order",
+      "stage": "webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "read_fulfillments",
+      "stage": "webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "read_refunds",
+      "stage": "webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "repeat_webhook_acceptance",
+      "status": "pass",
+      "http_status": 200
+    },
+    {
+      "check": "read_payment",
+      "stage": "repeat_webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "read_order",
+      "stage": "repeat_webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "read_fulfillments",
+      "stage": "repeat_webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "read_refunds",
+      "stage": "repeat_webhook_acceptance",
+      "status": "pass"
+    },
+    {
+      "check": "recovery",
+      "status": "unsupported"
+    },
+    {
+      "check": "refund_execution",
+      "status": "unsupported"
+    },
+    {
+      "check": "concurrent_delivery",
+      "status": "unsupported"
+    }
+  ],
+  "sandbox_status": "not_run",
+  "summary": {
+    "pass": 10,
+    "fail": 0,
+    "unsupported": 3,
+    "inconclusive": 0
+  },
+  "report": ".faultline/integration-2c9a9c1a28ba40b981cd00d4ce8f62fa.json"
+}

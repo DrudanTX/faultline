@@ -1,0 +1,798 @@
+"use strict";
+
+const el = (tag, text, className) => {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+};
+const byId = id => document.getElementById(id);
+const pretty = value => JSON.stringify(value, null, 2);
+const human = name => name.replaceAll("_", " ");
+const impacts = {
+  event_idempotency: ["One order could ship twice", "The store recorded more than one fulfillment for the same payment notification."],
+  no_duplicate_payment: ["A customer could be charged twice", "The provider captured multiple payments for one purchase."],
+  amount_consistency: ["A customer could pay the wrong amount", "The captured amount or currency did not match the order."],
+  refund_consistency: ["The refund shown to a customer could be wrong", "The store’s refund records did not match the provider’s completed refunds."],
+  refund_bounds: ["A refund could exceed the amount paid", "Completed refunds exceeded the amount captured."],
+  valid_paid_state: ["A paid order could be treated as unpaid", "The store no longer recorded the order as paid after a successful capture."]
+};
+const storeNames = {vulnerable: "Store with known bugs", resilient: "Store with safeguards"};
+const scenarioInfo = {
+  happy: ["Normal payment", "Payment succeeds and confirmation arrives normally.", "A paid order should ship once.", "One captured payment and one fulfillment."],
+  decline: ["Payment declined", "The payment provider declines the payment.", "An unpaid order should never ship.", "No successful payment or fulfillment."],
+  duplicate: ["Repeated payment notification", "The same confirmation arrives twice.", "A store might ship the same order twice.", "One fulfillment for the same notification and purchase."],
+  reorder: ["Notifications arrive out of order", "A recent success arrives before an earlier decline.", "A stale decline could overwrite a successful payment.", "The store keeps the correct paid state."],
+  delay: ["Delayed payment notification", "The confirmation is held for several simulated steps.", "The order may wait even after payment.", "The expected outcome after delivery; waiting is pending."],
+  lost_delivery: ["Missing payment notification", "One delivery attempt is suppressed, then the store tries to recover.", "Paid orders may never be fulfilled.", "Recovery reconciles the payment and fulfillment records."],
+  timeout_before: ["Request lost before payment", "The first request never reaches the provider and the store retries.", "The retry must complete the purchase safely.", "At most one successful payment."],
+  timeout_after: ["Payment succeeds, confirmation is lost", "Payment is captured, but the response is lost and the store retries.", "A customer could be charged twice.", "At most one successful payment for the purchase."],
+  interrupt: ["Processing interrupted", "Notification handling is interrupted before fulfillment, then recovery runs.", "A paid order could go unfulfilled.", "Payment and fulfillment agree after recovery."],
+  refund: ["Refund a payment", "A captured payment is partially or fully refunded.", "Customer and store refund records must agree.", "Refund records match the provider and do not exceed capture."],
+  duplicate_refund: ["Repeated refund notification", "The same refund notification arrives again.", "The store could record the same refund twice.", "Each completed provider refund is recorded once."],
+  composed: ["Multiple interruptions together", "A response is lost, payment retried, notification delayed and repeated.", "Small incidents can combine into financial or fulfillment errors.", "Payment uniqueness, fulfillment and other applicable business rules."]
+};
+const suggestedFixes = {
+  no_duplicate_payment: "Consider reusing the same unique payment request identifier (idempotency key) for each purchase and check the original payment before retrying. Verify that the creation and retry paths use the same key.",
+  event_idempotency: "Consider recording notification IDs and enforcing a unique fulfillment record for each order. Verify that tracking the notification and recording fulfillment cannot become inconsistent.",
+  exactly_once_fulfillment: "Consider allowing only one fulfillment per order ID and comparing paid orders with the actual fulfillment records. Check how your database and shipping service handle failures.",
+  amount_consistency: "Consider calculating the price on the server and checking the provider's amount and currency against the stored order before fulfilling it.",
+  refund_consistency: "Consider tracking provider refund IDs uniquely and reconciling the local refund ledger against completed provider refunds.",
+  refund_bounds: "Consider checking the remaining refundable balance against completed provider refunds before allowing another refund.",
+  valid_paid_state: "Consider rejecting stale updates that would overwrite a later confirmed payment. Verify your reconciliation and state-transition rules."
+};
+const statusInfo = {
+  pass: ["Passed", "The observed check met its expected result."],
+  fail: ["Failed", "The observed check differed from its expected result."],
+  unsupported: ["Unsupported", "This check has no supported adapter operation or observation."],
+  inconclusive: ["Inconclusive", "The check could not be completed or confirmed."],
+  pending: ["Pending", "The expected outcome may still occur after delivery or recovery."],
+  skipped: ["Not verified", "The check was skipped or could not be verified."]
+};
+const checkNames = {
+  configuration: "Configuration file", operator_authorization: "Local test authorization",
+  isolated_local_target: "Isolated local application", webhook_route: "Payment notification endpoint",
+  test_signing_secret: "Private test signing secret", adapter_shape: "Application adapter setup",
+  sandbox_configuration: "Stripe sandbox configuration", connection: "Connection to application",
+  webhook_acceptance: "Accepts payment notification", repeat_webhook_acceptance: "Accepts repeated notification",
+  read_payment: "Stored payment matches expected payment", read_order: "Order is marked paid",
+  read_fulfillments: "Order is fulfilled once", read_refunds: "Recorded refund balance",
+  recovery: "Recovery after interruption", refund_execution: "Execute a refund", concurrent_delivery: "Simultaneous notifications",
+  execution: "Complete local test", worker: "Complete test process"
+};
+const actionLabels = {
+  order: "Create an order", charge: "Request payment", deliver: "Deliver notification", decline: "Payment declined",
+  duplicate: "Repeat notification", reorder: "Deliver newest notification first", delay: "Delay notification", drop: "Suppress notification",
+  timeout_before: "Request lost before payment", timeout_after: "Confirmation lost after payment", interrupt: "Interrupt processing",
+  refund: "Request refund", reconcile: "Reconcile payment records", inspect: "Inspect state"
+};
+const money = (amount, currency = "usd") => new Intl.NumberFormat("en-US", {style: "currency", currency: currency.toUpperCase()}).format(amount / 100);
+let selection = 0;
+
+function impact(outcome) {
+  if (outcome.id === "exactly_once_fulfillment") {
+    if (outcome.expected === 0) return ["An unpaid order could ship", "The store recorded fulfillment without a captured payment."];
+    if (outcome.observed === 0) return ["A paid order could go unfulfilled", "The store did not record fulfillment after recovery."];
+    return ["One order could ship twice", "The store recorded more than one fulfillment for a paid order."];
+  }
+  return impacts[outcome.id] ?? ["Payment records disagree", "The observed run did not meet the expected outcome."];
+}
+
+async function api(path, options) {
+  let response;
+  try { response = await fetch(path, options); }
+  catch { throw new Error("Could not reach Faultline. Check that the local dashboard server is running, then retry."); }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const message = response.status === 409 ? "Another test is running. Wait for it to finish and try again." :
+      response.status === 404 && path.startsWith("/api/integration") ? "No application is connected to this dashboard. Start the dashboard with the project command in step 4." :
+      response.status === 422 ? "Check your test settings. The fault limit must fit within the maximum sequence length." :
+      typeof body.detail === "string" ? body.detail : "The request could not be completed. Try again.";
+    throw new Error(message);
+  }
+  return response.json();
+}
+
+function detailSection(title, ...children) {
+  const details = el("details");
+  details.append(el("summary", title), ...children);
+  return details;
+}
+
+function setStatus(element, message, error = false) {
+  element.textContent = message;
+  element.classList.toggle("status-error", error);
+}
+
+function commandBlock(command, label) {
+  const wrapper = el("div", undefined, "command");
+  const button = el("button", "Copy", "copy");
+  button.type = "button";
+  button.dataset.copy = command;
+  button.setAttribute("aria-label", "Copy " + label);
+  wrapper.append(el("code", command), button);
+  return wrapper;
+}
+
+function focusSection(section) {
+  section.tabIndex = -1;
+  section.focus({preventScroll: true});
+  section.scrollIntoView({block: "start"});
+}
+
+function disclose(title, value) {
+  const details = el("details");
+  details.append(el("summary", title), el("pre", typeof value === "string" ? value : pretty(value)));
+  return details;
+}
+
+function link(title, path) {
+  const anchor = el("a", title);
+  anchor.href = path;
+  return anchor;
+}
+
+function trace(nodes, primaryInvariant) {
+  const root = el("div");
+  const box = el("div", undefined, "graph-shell");
+  const graph = el("div", undefined, "graph");
+  const detail = el("p", "Select a step to inspect what happened.", "trace-detail");
+  const technical = disclose("Selected trace node (JSON)", "Select a step first.");
+  const ordered = new Map();
+  const columns = new Map();
+  const edges = [];
+  const canvas = el("canvas");
+  graph.append(canvas);
+  box.append(graph);
+  root.append(box, detail, technical);
+  for (const node of nodes) {
+    const parents = node.parents.map(id => ordered.get(id)).filter(Boolean);
+    const depth = parents.length ? Math.max(...parents.map(parent => parent.depth)) + 1 : 0;
+    const row = columns.get(depth) || 0;
+    columns.set(depth, row + 1);
+    const x = 16 + depth * 184;
+    const y = 16 + row * 72;
+    const button = el("button", node.label ?? node.operation, "node");
+    button.style.left = x + "px";
+    button.style.top = y + "px";
+    button.style.whiteSpace = "pre-line";
+    button.dataset.component = node.component;
+    button.setAttribute("aria-pressed", "false");
+    ordered.set(node.id, {node, button, depth, x, y});
+    graph.append(button);
+    parents.forEach(parent => edges.push({
+      fromX: parent.x + 156, fromY: parent.y + 28, toX: x, toY: y + 28,
+      fault: parent.node.component === "fault" || node.component === "fault"
+    }));
+    button.addEventListener("click", () => {
+      for (const entry of ordered.values()) {
+        entry.button.setAttribute("aria-pressed", String(entry.node.id === node.id));
+        entry.button.classList.toggle("related", node.parents.includes(entry.node.id));
+      }
+      detail.textContent = node.description ?? node.operation;
+      technical.querySelector("pre").textContent = pretty(node);
+    });
+  }
+  const width = 16 + 184 * columns.size;
+  const height = 16 + 72 * Math.max(1, ...columns.values());
+  graph.style.width = width + "px";
+  graph.style.height = height + "px";
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  const colors = getComputedStyle(document.body);
+  for (const {fromX, fromY, toX, toY, fault} of edges) {
+    context.strokeStyle = colors.getPropertyValue(fault ? "--fault" : "--muted").trim();
+    context.lineWidth = fault ? 2 : 1;
+    const middle = (fromX + toX) / 2;
+    context.beginPath();
+    context.moveTo(fromX, fromY);
+    context.bezierCurveTo(middle, fromY, middle, toY, toX, toY);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(toX - 6, toY - 3);
+    context.lineTo(toX, toY);
+    context.lineTo(toX - 6, toY + 3);
+    context.stroke();
+  }
+  const evidence = JSON.stringify(primaryInvariant.evidence);
+  for (const entry of ordered.values()) {
+    if (Object.values(entry.node.evidence).some(value =>
+      typeof value === "string" && evidence.includes(JSON.stringify(value)))) entry.button.classList.add("related");
+  }
+  return root;
+}
+
+function causalSteps(nodes, outcome) {
+  const isFulfillment = ["event_idempotency", "exactly_once_fulfillment"].includes(outcome.id);
+  const kept = new Set();
+  const eventDeliveries = new Set();
+  // Replace hidden dispatch steps with their visible causal predecessors.
+  const frontier = new Map();
+  return nodes.flatMap(node => {
+    const parents = [...new Set(node.parents.flatMap(parent => frontier.get(parent) ?? []))];
+    if ((isFulfillment && node.operation === "record processed") ||
+        (isFulfillment && node.operation === "record status") ||
+        (node.component === "runner" && ["charge", "deliver", "inspect"].includes(node.operation))) {
+      frontier.set(node.id, parents);
+      return [];
+    }
+    frontier.set(node.id, [node.id]);
+    let label = human(node.operation);
+    let description = label;
+    if (node.operation === "payment.succeeded") {
+      label = "Payment captured";
+      description = "The provider captured payment and emitted event " + node.evidence.event + ".";
+    } else if (node.operation === "duplicate") {
+      label = "Fault: repeat delivery";
+      description = "Faultline scheduled another delivery of the same provider event.";
+    } else if (node.operation === "deliver event") {
+      const event = node.evidence.event;
+      label = eventDeliveries.has(event) ? "Same event delivered again" : "Event delivered";
+      eventDeliveries.add(event);
+      description = label + " (" + event + ", " + node.evidence.delivery + ").";
+    } else if (node.operation === "record fulfilled") {
+      label = node.evidence.after.length > 1 ? "Extra fulfillment recorded" : "Fulfillment recorded";
+      description = "The merchant’s fulfillment count went from " + node.evidence.before.length +
+        " to " + node.evidence.after.length + ".";
+    } else if (node.operation === "order") {
+      label = "Order created";
+    }
+    kept.add(node.id);
+    return [{...node, parents: parents.filter(parent => kept.has(parent)), label, description}];
+  });
+}
+
+function chronologicalTimeline(run, outcome) {
+  const list = el("ol", undefined, "timeline");
+  const delivered = new Set();
+  const currency = run.observations?.merchant?.currency ?? "usd";
+  for (const node of run.trace) {
+    const {operation, component, evidence} = node;
+    let actor = component === "provider" || component === "delivery" ? "Stripe (simulated)" :
+      component === "fault" ? "Test interruption" : "Store application";
+    let title = actionLabels[operation] ?? human(operation);
+    let detail = "Faultline recorded this step in the simulated execution.";
+    if (["record processed", "inspect", "deliver"].includes(operation)) continue;
+    if (operation === "order") {
+      actor = "Customer / order";
+      title = "Order created";
+      detail = "The simulated customer has an order worth " + money(run.amount, currency) + ".";
+    } else if (operation === "charge") {
+      title = "Store requests payment";
+      detail = "The store asks the simulated provider to process the order.";
+    } else if (operation === "payment.succeeded") {
+      title = "Payment captured";
+      detail = "The simulated provider captured " + money(evidence.amount, currency) + " and created a confirmation notification.";
+    } else if (operation === "payment.failed") {
+      title = "Payment declined";
+      detail = "The simulated provider reported that payment failed.";
+    } else if (operation === "refund.succeeded") {
+      title = "Refund completed";
+      detail = "The simulated provider completed a refund of " + money(evidence.amount, currency) + ".";
+    } else if (operation === "deliver event") {
+      const repeated = delivered.has(evidence.event);
+      delivered.add(evidence.event);
+      title = repeated ? "Same notification delivered again" : "Payment or refund notification delivered";
+      detail = repeated ? "The store receives another delivery of the exact same notification." : "The simulated provider's notification reaches the store.";
+    } else if (operation === "record fulfilled") {
+      title = evidence.after.length > 1 ? "Extra fulfillment recorded" : "Fulfillment recorded";
+      detail = "The store's recorded fulfillment count changes from " + evidence.before.length + " to " + evidence.after.length + ".";
+    } else if (operation === "record status") {
+      title = "Order status changes";
+      detail = "The store changes the order status from " + evidence.before + " to " + evidence.after + ".";
+    } else if (operation === "record refund_records") {
+      title = "Refund record changes";
+      detail = "The store's refund record count changes from " + evidence.before.length + " to " + evidence.after.length + ".";
+    } else if (operation === "reconcile") {
+      title = "Store checks payment records again";
+      detail = "The application attempts to reconcile its records with provider facts.";
+    } else if (operation === "suppressed attempt") {
+      detail = "Faultline suppressed this notification delivery attempt.";
+    } else if (operation === "refund") {
+      detail = "The store requests a refund against its captured payment.";
+    } else if (operation === "timeout_after") {
+      detail = "The test suppresses the store's response after the provider executes the payment request.";
+    } else if (operation === "timeout_before") {
+      detail = "The test suppresses the request before it reaches the provider.";
+    } else if (operation === "duplicate") {
+      detail = "The test schedules another delivery of a previously delivered notification.";
+    } else if (operation === "delay") {
+      detail = "The test postpones delivery of the queued notification.";
+    } else if (operation === "reorder") {
+      detail = "The test selects the newest queued notification before earlier ones.";
+    } else if (operation === "drop") {
+      detail = "The test suppresses a queued delivery attempt.";
+    } else if (operation === "interrupt") {
+      detail = "The test interrupts the application's payment-notification handling before fulfillment.";
+    } else if (scenarioInfo[operation]) {
+      detail = scenarioInfo[operation][1];
+    } else if (component === "fault") {
+      detail = "An interruption was introduced at this point in the simulated execution.";
+    }
+    const row = el("li");
+    row.dataset.severity = component === "fault" || (operation === "record fulfilled" && evidence.after.length > 1) ? "fault" : "normal";
+    const body = el("div");
+    const label = el("div", title, "timeline-label");
+    label.title = operation;
+    body.append(label, el("p", detail, "timeline-description"));
+    row.append(el("span", actor, "timeline-role"), body);
+    list.append(row);
+  }
+  const ending = el("div", undefined, "issue-ending");
+  ending.append(el("strong", "Resulting issue"), el("p", impact(outcome)[1]));
+  const wrapper = el("div");
+  wrapper.append(list, ending);
+  return wrapper;
+}
+
+function outcomeText(outcome) {
+  const {id, expected, observed} = outcome;
+  if (id === "event_idempotency") return `Expected ${expected} fulfillment per notification; observed ${observed}.`;
+  if (id === "exactly_once_fulfillment") return `Expected ${expected} order fulfillments; observed ${observed}.`;
+  if (id === "no_duplicate_payment") return `Expected ${expected} successful payment; observed ${observed}.`;
+  if (id === "valid_paid_state") return `Expected order status: ${expected}. Recorded status: ${observed}.`;
+  if (id === "amount_consistency") return "Expected captures: " + expected.map(([amount, currency]) => money(amount, currency)).join(", ") + ". Actual: " + observed.map(([amount, currency]) => money(amount, currency)).join(", ") + ".";
+  if (id === "refund_consistency") {
+    const total = records => money(records.reduce((sum, [, amount]) => sum + amount, 0));
+    return `Expected ${expected.length} refund records totaling ${total(expected)}; observed ${observed.length} totaling ${total(observed)}.`;
+  }
+  if (id === "refund_bounds") return `Expected no payments with excessive refunds; observed ${observed.length}.`;
+  return "Expected and observed values differ; see the technical details.";
+}
+
+function outcomeTable(cases) {
+  const table = el("table", undefined, "comparison");
+  const header = table.createTHead().insertRow();
+  for (const title of ["Sample store", "Captured payments", "Expected fulfillments", "Actual fulfillments", "Expected captured total", "Actual captured total"]) {
+    const cell = el("th", title);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const [target, value] of Object.entries(cases)) {
+    const captures = value.invariants.find(row => row.id === "no_duplicate_payment");
+    const fulfillment = value.invariants.find(row => row.id === "exactly_once_fulfillment");
+    const row = body.insertRow();
+    const label = el("th", storeNames[target] ?? human(target));
+    label.scope = "row";
+    label.title = target + " merchant fixture";
+    const currency = value.observations?.merchant?.currency ?? "usd";
+    const captured = value.observations?.payments?.filter(payment => payment.status === "succeeded");
+    const supported = Array.isArray(captured) && captured.every(payment => payment.currency === currency);
+    const expectedTotal = supported ? value.amount * captures.expected : null;
+    const actualTotal = supported ? captured.reduce((total, payment) => total + payment.amount, 0) : null;
+    row.append(label,
+      el("td", captures.observed + " actual / " + captures.expected + " expected", captures.status === "fail" ? "fact" : ""),
+      el("td", fulfillment.expected),
+      el("td", String(fulfillment.observed) + (fulfillment.status === "pending" ? " (pending)" : ""),
+        fulfillment.status === "fail" ? "fact" : ""),
+      el("td", expectedTotal === null ? "Unavailable" : money(expectedTotal, currency)),
+      el("td", actualTotal === null ? "Unavailable" : money(actualTotal, currency),
+        actualTotal !== null && actualTotal !== expectedTotal ? "fact" : ""));
+  }
+  const scroll = el("div", undefined, "table-scroll");
+  scroll.append(table);
+  return scroll;
+}
+
+function sandboxEvidence(finding) {
+  const section = el("details", undefined, "technical");
+  const status = el("p", "Open this section to check whether this finding has genuine Stripe test evidence.", "status");
+  status.setAttribute("role", "status");
+  const evidence = el("div");
+  const refresh = el("button", "Refresh sandbox results");
+  const summary = el("summary", "Genuine Stripe sandbox verification · Checking saved evidence");
+  section.append(summary, status, evidence, refresh);
+  const labels = {
+    sandbox_verified: "Verified in Stripe sandbox. This selected failure was reproduced using Stripe test records.",
+    not_reproduced_in_sandbox: "Not reproduced in Stripe sandbox. The selected simulation failure was not confirmed by this verification.",
+    awaiting_authenticated_event: "Pending. Waiting for an authenticated Stripe test notification.",
+    unsupported: "Unsupported. This failure sequence cannot currently be verified in Stripe sandbox.",
+    inconclusive: "Inconclusive. The Stripe verification did not establish the expected outcome.",
+    blocked: "Blocked. The sandbox workflow could not proceed."
+  };
+  const shortLabels = {sandbox_verified: "Verified", not_reproduced_in_sandbox: "Not reproduced",
+    awaiting_authenticated_event: "Pending", unsupported: "Unsupported", inconclusive: "Inconclusive", blocked: "Blocked"};
+  async function load() {
+    refresh.disabled = true;
+    setStatus(status, "Checking saved Stripe sandbox evidence…");
+    try {
+      const result = await api("/api/failures/" + finding.id + "/sandbox");
+      summary.textContent = "Genuine Stripe sandbox verification · " + (result ? (shortLabels[result.status] ?? "See status") : "Not recorded");
+      setStatus(status, result ? (labels[result.status] ?? "Saved sandbox status: " + human(result.status)) +
+        (result.reason ? " " + result.reason : "") : "No Stripe sandbox verification recorded for this finding. The results above come from local simulation.");
+      evidence.replaceChildren();
+      if (!result) return;
+      if (result.cases) {
+        for (const [target, data] of Object.entries(result.cases)) {
+          if (typeof data.capture_count !== "number") continue;
+          let summary = (storeNames[target] ?? human(target)) + ": " + data.capture_count + " independently verified Stripe captures.";
+          const records = data.provider_records;
+          if (Array.isArray(records) && records.length === data.capture_count && records.length > 0 && typeof result.expected_amount === "number" && records.every(record => record.currency === records[0].currency && typeof record.amount === "number")) {
+            const total = records.reduce((sum, record) => sum + record.amount, 0);
+            summary += " Expected one " + money(result.expected_amount, records[0].currency) + " payment; captured " + money(total, records[0].currency) + " total.";
+          }
+          evidence.append(el("p", summary));
+        }
+      } else if (typeof result.fulfillment_count === "number") {
+        evidence.append(el("p", "A genuine Stripe test notification was replayed inside the sample application. Recorded fulfillments: " + result.fulfillment_count + " (expected one for a paid order)."));
+        if (typeof result.captured === "number" && result.currency) evidence.append(el("p", "Stripe test payment captured: " + money(result.captured, result.currency) + "."));
+      }
+      if (typeof result.requests_used === "number" && Array.isArray(result.authenticated_events)) {
+        evidence.append(el("p", result.requests_used + " Stripe requests · " + result.authenticated_events.length + " authenticated notifications received"));
+      }
+      evidence.append(disclose("Stripe records and execution trace (JSON)", result));
+    } catch (error) {
+      summary.textContent = "Genuine Stripe sandbox verification · Could not load";
+      setStatus(status, error.message, true);
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.addEventListener("click", load);
+  load(); // Read saved local evidence only; this endpoint never calls Stripe.
+  return section;
+}
+
+function schedules(finding) {
+  const wrapper = el("div", undefined, "schedules");
+  for (const [title, actions] of [["Original", finding.original.actions], ["Minimized", finding.minimized.actions]]) {
+    const group = el("div");
+    const list = el("ol");
+    actions.forEach((action, i) => {
+      const item = el("li");
+      item.append(title === "Original" && finding.removed_indices.includes(i) ? el("del", action) : action);
+      list.append(item);
+    });
+    group.append(el("h3", title + " · " + actions.length), list);
+    wrapper.append(group);
+  }
+  return wrapper;
+}
+
+function showFailure(finding, demoComparison) {
+  const panel = byId("finding");
+  const run = finding.minimized;
+  const outcome = run.invariants.find(row => row.id === finding.invariant);
+  const attempts = el("p", finding.attempts + " minimization attempts" +
+    (finding.minimization_budget_exhausted ? " · budget reached" : ""));
+  const command = commandBlock("faultline reproduce " + finding.id, "replay command");
+  const [title, consequence] = impact(outcome);
+  const comparisons = el("div");
+  const comparisonEvidence = el("div");
+  function showComparison(cases) {
+    comparisons.replaceChildren(outcomeTable(cases));
+    if (Object.keys(cases).length < 2) return;
+    comparisonEvidence.replaceChildren(disclose("Compared invariant results",
+      Object.fromEntries(Object.entries(cases).map(([target, value]) => [
+        target, value.invariants.find(row => row.id === finding.invariant)
+      ]))));
+  }
+  const cases = {[run.target]: run};
+  if (demoComparison) cases.resilient = demoComparison;
+  showComparison(cases);
+  const compare = el("button", "Compare both sample stores");
+  const regression = link("Download generated regression test (pytest)", "/api/failures/" + finding.id + "/regression");
+  const tools = el("div", undefined, "toolbar");
+  if (!demoComparison) tools.append(compare);
+
+  compare.addEventListener("click", async () => {
+    compare.disabled = true;
+    try {
+      const cases = await api("/api/failures/" + finding.id + "/compare");
+      showComparison(cases);
+    } catch (error) {
+      comparisons.replaceChildren(outcomeTable(cases), el("p", error.message, "fact"));
+    } finally {
+      compare.disabled = false;
+    }
+  });
+  const technical = el("details", undefined, "technical");
+  technical.append(el("summary", "Technical evidence"),
+    detailSection("Causal execution graph", trace(causalSteps(run.trace, outcome), outcome)),
+    disclose("Provider and merchant records (JSON)", run.observations),
+    disclose("Detailed invariant results", run.invariants),
+    comparisonEvidence,
+    disclose("Full causal trace (JSON)", run.trace),
+    el("h3", "Replay command"), command, regression);
+  const count = finding.original.actions.length + " → " + run.actions.length + " steps after minimization";
+  const minimized = el("details");
+  minimized.append(el("summary", count), schedules(finding), attempts);
+  panel.hidden = false;
+  const findingTitle = el("h2", title, "finding-title");
+  findingTitle.id = "finding-title";
+  panel.setAttribute("aria-labelledby", findingTitle.id);
+  panel.replaceChildren(el("p", "Confirmed simulated failure", "run-label"), findingTitle, el("p", consequence),
+    el("h3", "Expected vs. actual outcomes"), el("p", outcomeText(outcome)),
+    el("p", "Fulfillment means the store records that it has delivered or shipped an order. These counts represent simulated records.", "hint"), comparisons, tools,
+    el("h3", "What happened, step by step"), chronologicalTimeline(run, outcome),
+    el("h3", "What to investigate"), el("p", outcome.id === "exactly_once_fulfillment" && outcome.expected === 0 ? "Consider checking that the provider confirms successful payment and the order matches before recording fulfillment." : suggestedFixes[outcome.id] ?? "Review the recorded payment and application state against the expected outcome."),
+    el("p", "These are possible approaches. Confirm a fix against your application's actual behavior and regression tests.", "hint"),
+    minimized, sandboxEvidence(finding), technical);
+}
+
+function showRun(run) {
+  const summary = byId("summary");
+  const metrics = el("div", undefined, "metrics");
+  for (const [label, value] of [
+    ["Paths executed", run.summary.paths], ["Unique states", run.summary.states],
+    ["States pruned", run.summary.pruned], ["Saved findings", run.findings.length]
+  ]) {
+    const metric = el("div", undefined, "metric");
+    metric.append(el("strong", value), label);
+    metrics.append(metric);
+  }
+  const choices = el("div", undefined, "finding-list");
+  const toolbar = el("div", undefined, "toolbar");
+  toolbar.append(link("Export JSON", "/api/reports/" + run.id),
+    link("HTML report", "/api/reports/" + run.id + "?format=html"));
+  const info = (storeNames[run.target] ?? human(run.target)) + " · " + human(run.algorithm) + " · seed " + run.seed + " · " +
+    human(run.summary.reason);
+  const details = el("details");
+  details.append(el("summary", "Run details and exports"), el("p", info),
+    el("p", "A path is one sequence of operations. Breadth-first exploration tries shorter sequences first; seeded random exploration makes reproducible choices."), metrics,
+    disclose("Exploration configuration (JSON)", {algorithm: run.algorithm, seed: run.seed, budget: run.budget, summary: run.summary}), toolbar);
+  const resultTitle = el("h2", run.comparison ? "Demo result" : "Run results");
+  resultTitle.id = "results-title";
+  summary.classList.remove("empty-state");
+  summary.replaceChildren(resultTitle,
+    el("p", run.summary.paths + " test sequences explored · Local simulation"),
+    el("p", run.findings.length ? "Faultline found " + run.findings.length + (run.findings.length === 1 ? " reproducible failure." : " reproducible failures.") + " Open a finding to understand the result." : "No failures were observed within this test budget. Other sequences may still reveal issues."), details);
+  byId("finding").hidden = true;
+  if (!run.findings.length) {
+    summary.append(el("h3", "No failures observed within this run’s limits"));
+    return;
+  }
+  const buttons = run.findings.map(finding => {
+    const outcome = finding.minimized.invariants.find(row => row.id === finding.invariant);
+    const button = el("button", impact(outcome)[0] + " · " + (actionLabels[finding.minimized.actions.at(-1)] ?? human(finding.minimized.actions.at(-1))));
+    button.type = "button";
+    button.addEventListener("click", () => {
+      for (const choice of choices.children) choice.setAttribute("aria-pressed", String(choice === button));
+      showFailure(finding, run.comparison);
+    });
+    return button;
+  });
+  choices.append(...buttons);
+  if (buttons.length > 1) summary.append(el("h3", "Confirmed findings"), choices);
+  buttons[0].click();
+}
+
+async function showHistory(autoOpen = false) {
+  const history = byId("history");
+  const rows = await api("/api/runs");
+  history.replaceChildren();
+  if (!rows.length) history.append(el("p", "No saved tests yet. Try the demo to create one.", "hint"));
+  for (const row of rows) {
+    const button = el("button", (storeNames[row.target] ?? human(row.target)) + " · " + row.findings.length + " findings");
+    button.append(el("small", row.id.slice(0, 8), "run-id"));
+    button.title = row.id;
+    button.addEventListener("click", async () => {
+      const request = ++selection;
+      history.querySelectorAll("button").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+      setStatus(byId("status"), "Loading saved test…");
+      try {
+        const data = await api("/api/runs/" + row.id);
+        if (selection === request) { showRun(data); setStatus(byId("status"), "Saved test loaded."); }
+      } catch (error) {
+        setStatus(byId("status"), error.message, true);
+      }
+    });
+    history.append(button);
+  }
+  if (autoOpen && rows.length && selection === 0) history.firstChild.click();
+}
+
+async function launch(path, payload, pending) {
+  const status = byId("status");
+  const request = ++selection;
+  const buttons = [byId("demo"), byId("explore").querySelector("button")];
+  buttons.forEach(button => { button.disabled = true; });
+  setStatus(status, pending);
+  byId("summary").setAttribute("aria-busy", "true");
+  try {
+    const run = await api(path, {
+      method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(payload)
+    });
+    if (selection === request) { showRun(run); focusSection(byId("summary")); }
+    await showHistory();
+    setStatus(status, run.comparison ? "Demo complete. Comparison saved." : "Run saved.");
+  } catch (error) {
+    setStatus(status, error.message, true);
+  } finally {
+    byId("summary").removeAttribute("aria-busy");
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
+byId("demo").addEventListener("click", () =>
+  launch("/api/demo", {}, "Trying payment interruptions, shortening a failing sequence, and comparing the two stores…"));
+
+byId("explore").addEventListener("submit", event => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  launch("/api/explorations", {
+    target: data.get("target"), algorithm: data.get("algorithm"),
+    seed: Number(data.get("seed")), depth: Number(data.get("depth")),
+    paths: Number(data.get("paths")), faults: Number(data.get("faults")),
+    enabled_faults: data.has("duplicatesOnly") ? ["duplicate"] : null
+  }, "Trying payment sequences within your selected limits…");
+});
+
+showHistory(true).catch(error => { byId("status").textContent = error.message; });
+const integrationCheck = byId("connection-check");
+const integrationRun = byId("integration-run");
+const integrationDiscover = byId("integration-discover");
+const integrationResult = byId("integration-result");
+
+function describeCheck(row) {
+  const key = String(row.status).toLowerCase();
+  const [label, explanation] = statusInfo[key] ?? ["Unknown", "The returned status is not recognized."];
+  const item = el("li");
+  const state = el("span", label, "check-state");
+  state.dataset.status = key;
+  const body = el("div");
+  const name = el("strong", checkNames[row.check] ?? human(row.check));
+  name.title = row.check;
+  const stage = row.stage ? (row.stage === "repeat_webhook_acceptance" ? "After repeated notification. " : "After first notification. ") : "";
+  body.append(name, el("p", stage + explanation + (row.detail ? " " + row.detail : ""), "check-description"));
+  item.append(state, body);
+  return item;
+}
+
+function checkList(rows) {
+  const list = el("ul", undefined, "check-list");
+  list.append(...rows.map(describeCheck));
+  return list;
+}
+
+function discoveryDetails(data) {
+  const output = [];
+  const exploration = data.exploration;
+  if (!exploration) {
+    output.push(el("p", "Discovery did not complete. Review the checks below."));
+    return output;
+  }
+  const metrics = el("div", undefined, "metrics");
+  for (const [label, value] of [["Sequences tested", exploration.paths], ["Observed states", exploration.observed_states], ["Failing sequences", exploration.failing_paths], ["Local requests", data.requests_used]]) {
+    const metric = el("div", undefined, "metric");
+    metric.append(el("strong", value), label);
+    metrics.append(metric);
+  }
+  output.push(metrics);
+  const findings = data.findings ?? [];
+  output.push(el("p", findings.length ? `${findings.length} confirmed failure${findings.length === 1 ? "" : "s"}.` : exploration.failing_paths ? "Some failures were observed but none could be confirmed within the remaining budget." : "No failures were observed in the explored sequences. Other sequences may still reveal issues."));
+  output.push(el("p", "Search stopped: " + human(exploration.reason) + ". Synthetic payments only; no Stripe requests.", "hint"));
+  const reached = [...new Set((data.executions ?? []).flatMap(item => item.actions ?? []))];
+  if (reached.length) output.push(el("p", "Operations reached: " + reached.map(action => actionLabels[action] ?? human(action)).join(", ") + "."));
+  for (const finding of findings) {
+    const invariant = finding.minimized.invariants.find(row => row.id === finding.invariant && row.status === "fail");
+    const title = invariant ? impact(invariant)[0] : human(finding.invariant);
+    const block = el("div", undefined, "issue-ending");
+    block.append(el("strong", title), el("p", finding.original.actions.length + " → " + finding.minimized.actions.length + " steps after minimization"),
+      el("p", finding.minimized.actions.map(action => actionLabels[action] ?? human(action)).join(" → ")),
+      disclose("Confirmed failure evidence (JSON)", finding));
+    if (invariant) block.append(el("p", "Expected: " + JSON.stringify(invariant.expected) + " · Observed: " + JSON.stringify(invariant.observed)));
+    output.push(block);
+  }
+  output.push(detailSection("Explored sequences and observations", ...((data.executions ?? []).map(item => disclose(item.actions.length ? item.actions.map(action => actionLabels[action] ?? human(action)).join(" → ") : "Initial state", item)))));
+  return output;
+}
+
+function showIntegration(data, action = "check") {
+  const status = data.connection ?? data;
+  const diagnostics = status.checks ?? [];
+  const outcomes = data.results ?? [];
+  const output = [];
+  const failed = diagnostics.some(row => row.status.toLowerCase() === "fail");
+  const uncertain = diagnostics.some(row => row.status.toLowerCase() !== "pass");
+  if (status.framework) {
+    output.push(el("h3", failed ? "Connection needs attention" : uncertain ? "Connection partly verified" : "Connection ready", failed ? "status-error" : uncertain ? "" : "status-ready"));
+    output.push(el("p", (status.mode === "simulation" ? "Local simulation" : "Stripe sandbox event replay") + " · " + status.framework + " · " + status.address));
+    output.push(el("p", status.level === "full" ? "Full mode can inspect application records through configured read-only hooks." : "Basic mode checks notification acceptance. It cannot establish payment or fulfillment records."));
+  } else {
+    output.push(el("h3", "Connection could not be verified", "status-error"));
+    output.push(el("p", "Confirm the local server is running, the project is configured, and the test signing secret is set."));
+  }
+  if (diagnostics.length) output.push(el("h3", "Connection checks"), checkList(diagnostics));
+  if (outcomes.length) {
+    const tally = el("div", undefined, "result-tally");
+    for (const [key, [label]] of Object.entries(statusInfo)) {
+      const count = outcomes.filter(row => row.status.toLowerCase() === key).length;
+      if (!count && !["pass", "fail", "unsupported", "inconclusive"].includes(key)) continue;
+      const item = el("span");
+      item.append(el("strong", count), " " + label.toLowerCase());
+      tally.append(item);
+    }
+    if (action === "discover") output.push(el("h3", "Discovery results"), ...discoveryDetails(data));
+    output.push(el("h3", action === "discover" ? "Discovery checks" : "Test results"), tally, el("p", "Passing checks met their expected results in this run. Unsupported or inconclusive checks provide no passing evidence."), checkList(outcomes));
+  }
+  const discoveryReady = status.mode === "simulation" && status.level === "full" && !uncertain &&
+    status.discovery?.scoped_reset && status.discovery.reset_hooks && status.discovery.declaration_valid &&
+    ["order", "charge", "deliver"].every(op => status.discovery.declared_operations.includes(op));
+  if (discoveryReady) {
+    output.push(el("h3", "Explore combinations of supported operations"),
+      el("p", "Run Discovery explores up to 24 sequences on the isolated application, with verified cleanup and no Stripe payments. Clicking it authorizes this local experiment."),
+      commandBlock("faultline discover --authorize-discovery --algorithm bfs", "connected discovery command"));
+  }
+  if (status.mode === "sandbox") {
+    output.push(el("p", "Stripe sandbox mode requires an existing test event. Choose its event ID privately and run the separate CLI command from your project."),
+      commandBlock("faultline test --stripe-event EVENT_ID", "sandbox replay command"));
+  }
+  if (data.report) output.push(el("p", "Saved local report: " + data.report, "hint"));
+  if (data.sandbox_status === "not_run") output.push(el("p", "Stripe sandbox verification was not run.", "hint"));
+  if (data.sandbox_status === "inconclusive") output.push(el("p", "Sandbox status is inconclusive; no verification is established.", "hint"));
+  if (data.sandbox_status === "stripe_event_retrieved_locally_resigned") output.push(el("p", "A genuine Stripe test event was retrieved and locally re-signed for delivery."));
+  output.push(disclose("Technical connection and test details (JSON)", data));
+  integrationResult.replaceChildren(...output);
+  integrationRun.disabled = !status.framework || failed || status.mode === "sandbox";
+  integrationDiscover.disabled = !discoveryReady;
+}
+
+async function integrationRequest(action) {
+  integrationCheck.disabled = true;
+  integrationRun.disabled = true;
+  integrationDiscover.disabled = true;
+  integrationResult.setAttribute("aria-busy", "true");
+  const message = action === "discover" ? "Exploring combinations of payment operations and verifying scoped cleanup…" :
+    action === "test" ? "Sending signed test notifications and checking the application…" : "Checking the local connection and test configuration…";
+  integrationResult.replaceChildren(el("p", message));
+  try {
+    const options = {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(action === "discover" ? {authorize: true} : {})};
+    const path = action === "check" ? "/api/integration" : "/api/integration/" + action;
+    showIntegration(await api(path, action === "check" ? undefined : options), action);
+  } catch (error) {
+    integrationResult.replaceChildren(el("h3", "Connection needs attention", "status-error"), el("p", error.message));
+  } finally {
+    integrationResult.removeAttribute("aria-busy");
+    integrationCheck.disabled = false;
+  }
+}
+integrationCheck.addEventListener("click", () => integrationRequest("check"));
+integrationRun.addEventListener("click", () => integrationRequest("test"));
+integrationDiscover.addEventListener("click", () => integrationRequest("discover"));
+byId("connect").addEventListener("click", () => {
+  const section = byId("integration");
+  section.open = true;
+  focusSection(section);
+});
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("button[data-copy]");
+  if (!button) return;
+  const text = button.dataset.copy;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+    byId("copy-status").textContent = "Command copied to clipboard.";
+  } catch {
+    const code = button.parentElement.querySelector("code");
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    button.textContent = "Selected";
+    byId("copy-status").textContent = "Command selected. Use your keyboard copy shortcut.";
+  }
+});
+
+api("/api/scenarios").then(scenarios => {
+  const library = byId("scenarios");
+  library.replaceChildren(...Object.entries(scenarios).map(([key, actions]) => {
+    const [title, what, why, check] = scenarioInfo[key] ?? [human(key), "A built-in payment sequence.", "Unexpected events can affect payments.", "Applicable payment and store checks."];
+    const details = el("details");
+    const summary = el("summary", title, "scenario-title");
+    summary.title = key;
+    const content = el("div", undefined, "scenario-description");
+    for (const [label, description] of [["What happens", what], ["Why it matters", why], ["What Faultline checks", check]]) {
+      const paragraph = el("p");
+      paragraph.append(el("strong", label), el("br"), description);
+      content.append(paragraph);
+    }
+    content.append(disclose("Technical replay sequence", actions.join(" → ")));
+    details.append(summary, content);
+    return details;
+  }));
+}).catch(error => { setStatus(byId("scenarios"), error.message, true); });

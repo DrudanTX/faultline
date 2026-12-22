@@ -1,0 +1,10 @@
+.git
+.env*
+.venv
+.faultline
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.hypothesis
+**/__pycache__
+node_modules

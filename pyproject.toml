@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling==1.28.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faultline"
+version = "0.1.0"
+description = "Discover payment failures before your customers do."
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = []
+
+[project.optional-dependencies]
+console = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1"]
+sandbox = ["stripe>=13,<16"]
+yaml = ["pydantic>=2.10,<3", "PyYAML>=6.0.2,<7"]
+dev = ["pytest>=8,<10", "hypothesis>=6,<7", "ruff>=0.11,<1", "mypy>=1.15,<3", "httpx>=0.28,<1", "types-PyYAML>=6,<7"]
+
+[project.scripts]
+faultline = "faultline.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["faultline"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["sandbox: opt-in Stripe sandbox tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 105
+
+[tool.mypy]
+files = ["faultline"]
+check_untyped_defs = true
+warn_unused_ignores = true

@@ -1,0 +1,871 @@
+{
+  "id": "8476184130a24612a863f1019dd933aa",
+  "schema": 1,
+  "target_version": "0.1.0",
+  "provider": "local",
+  "created_at": "2026-12-12T19:40:59.798778+00:00",
+  "target": "vulnerable",
+  "sandbox_status": "local_discovery_only",
+  "algorithm": "random",
+  "seed": 42,
+  "budget": {
+    "depth": 8,
+    "paths": 500,
+    "states": 1000,
+    "seconds": 15,
+    "faults": 3
+  },
+  "summary": {
+    "paths": 500,
+    "states": 23,
+    "pruned": 0,
+    "reason": "path_limit",
+    "seconds": 0.017040791921317577,
+    "first_failure_seconds": 0.0005685829091817141
+  },
+  "findings": [
+    {
+      "id": "70b58dc9d38a4dcd90030bf32cba3d78",
+      "invariant": "event_idempotency",
+      "family": "vulnerable/event_idempotency/duplicate",
+      "original": {
+        "target": "vulnerable",
+        "amount": 4999,
+        "refund_amount": 2499,
+        "actions": [
+          "order",
+          "inspect",
+          "charge",
+          "deliver",
+          "duplicate"
+        ],
+        "faults": [
+          {
+            "index": 4,
+            "action": "duplicate",
+            "checkpoint": "merchant.delivery",
+            "description": "Repeat the original event ID"
+          }
+        ],
+        "observations": {
+          "payments": [
+            {
+              "id": "sim_pi_1",
+              "amount": 4999,
+              "currency": "usd",
+              "status": "succeeded",
+              "charge_id": "sim_ch_1"
+            }
+          ],
+          "refunds": [],
+          "merchant": {
+            "order": true,
+            "amount": 4999,
+            "currency": "usd",
+            "status": "paid",
+            "payment_id": "sim_pi_1",
+            "fulfilled": [
+              [
+                "sim_evt_1",
+                "delivery-1"
+              ],
+              [
+                "sim_evt_1",
+                "delivery-2"
+              ]
+            ],
+            "refund_records": [],
+            "processed": [
+              "sim_evt_1"
+            ]
+          }
+        },
+        "invariants": [
+          {
+            "id": "exactly_once_fulfillment",
+            "expected": 1,
+            "observed": 2,
+            "status": "fail",
+            "evidence": [
+              "sim_pi_1",
+              "delivery-1",
+              "delivery-2"
+            ]
+          },
+          {
+            "id": "no_duplicate_payment",
+            "expected": 1,
+            "observed": 1,
+            "status": "pass",
+            "evidence": [
+              "sim_pi_1"
+            ]
+          },
+          {
+            "id": "amount_consistency",
+            "expected": [
+              [
+                4999,
+                "usd"
+              ]
+            ],
+            "observed": [
+              [
+                4999,
+                "usd"
+              ]
+            ],
+            "status": "pass",
+            "evidence": [
+              "sim_pi_1"
+            ]
+          },
+          {
+            "id": "event_idempotency",
+            "expected": 1,
+            "observed": 2,
+            "status": "fail",
+            "evidence": [
+              "delivery-1",
+              "delivery-2"
+            ]
+          },
+          {
+            "id": "refund_consistency",
+            "expected": [],
+            "observed": [],
+            "status": "pass",
+            "evidence": []
+          },
+          {
+            "id": "refund_bounds",
+            "expected": [],
+            "observed": [],
+            "status": "pass",
+            "evidence": []
+          },
+          {
+            "id": "valid_paid_state",
+            "expected": "paid",
+            "observed": "paid",
+            "status": "pass",
+            "evidence": [
+              "sim_pi_1"
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "id": "n1",
+            "operation": "order",
+            "component": "runner",
+            "tick": 0,
+            "parents": [],
+            "evidence": {}
+          },
+          {
+            "id": "n2",
+            "operation": "inspect",
+            "component": "runner",
+            "tick": 1,
+            "parents": [
+              "n1"
+            ],
+            "evidence": {}
+          },
+          {
+            "id": "n3",
+            "operation": "charge",
+            "component": "runner",
+            "tick": 2,
+            "parents": [
+              "n1"
+            ],
+            "evidence": {}
+          },
+          {
+            "id": "n4",
+            "operation": "payment.succeeded",
+            "component": "provider",
+            "tick": 2,
+            "parents": [
+              "n3"
+            ],
+            "evidence": {
+              "event": "sim_evt_1",
+              "payment": "sim_pi_1",
+              "amount": 4999
+            }
+          },
+          {
+            "id": "n5",
+            "operation": "deliver",
+            "component": "runner",
+            "tick": 3,
+            "parents": [
+              "n1"
+            ],
+            "evidence": {}
+          },
+          {
+            "id": "n6",
+            "operation": "deliver event",
+            "component": "delivery",
+            "tick": 3,
+            "parents": [
+              "n5",
+              "n4"
+            ],
+            "evidence": {
+              "event": "sim_evt_1",
+              "delivery": "delivery-1"
+            }
+          },
+          {
+            "id": "n7",
+            "operation": "record status",
+            "component": "merchant",
+            "tick": 3,
+            "parents": [
+              "n6"
+            ],
+            "evidence": {
+              "before": "pending",
+              "after": "paid"
+            }
+          },
+          {
+            "id": "n8",
+            "operation": "record fulfilled",
+            "component": "merchant",
+            "tick": 3,
+            "parents": [
+              "n6"
+            ],
+            "evidence": {
+              "before": [],
+              "after": [
+                [
+                  "sim_evt_1",
+                  "delivery-1"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "n9",
+            "operation": "record processed",
+            "component": "merchant",
+            "tick": 3,
+            "parents": [
+              "n6"
+            ],
+            "evidence": {
+              "before": [],
+              "after": [
+                "sim_evt_1"
+              ]
+            }
+          },
+          {
+            "id": "n10",
+            "operation": "duplicate",
+            "component": "fault",
+            "tick": 4,
+            "parents": [
+              "n1"
+            ],
+            "evidence": {
+              "checkpoint": "merchant.delivery"
+            }
+          },
+          {
+            "id": "n11",
+            "operation": "deliver event",
+            "component": "delivery",
+            "tick": 4,
+            "parents": [
+              "n10",
+              "n4",
+              "n6"
+            ],
+            "evidence": {
+              "event": "sim_evt_1",
+              "delivery": "delivery-2"
+            }
+          },
+          {
+            "id": "n12",
+            "operation": "record fulfilled",
+            "component": "merchant",
+            "tick": 4,
+            "parents": [
+              "n11"
+            ],
+            "evidence": {
+              "before": [
+                [
+                  "sim_evt_1",
+                  "delivery-1"
+                ]
+              ],
+              "after": [
+                [
+                  "sim_evt_1",
+                  "delivery-1"
+                ],
+                [
+                  "sim_evt_1",
+                  "delivery-2"
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "minimized": {
+        "target": "vulnerable",
+        "amount": 4999,
+        "refund_amount": 2499,
+        "actions": [
+          "order",
+          "charge",
+          "deliver",
+          "duplicate"
+        ],
+        "faults": [
+          {
+            "index": 3,
+            "action": "duplicate",
+            "checkpoint": "merchant.delivery",
+            "description": "Repeat the original event ID"
+          }
+        ],
+        "observations": {
+          "payments": [
+            {
+              "id": "sim_pi_1",
+              "amount": 4999,
+              "currency": "usd",
+              "status": "succeeded",
+              "charge_id": "sim_ch_1"
+            }
+          ],
+          "refunds": [],
+          "merchant": {
+            "order": true,
+            "amount": 4999,
+            "currency": "usd",
+            "status": "paid",
+            "payment_id": "sim_pi_1",
+            "fulfilled": [
+              [
+                "sim_evt_1",
+                "delivery-1"
+              ],
+              [
+                "sim_evt_1",
+                "delivery-2"
+              ]
+            ],
+            "refund_records": [],
+            "processed": [
+              "sim_evt_1"
+            ]
+          }
+        },
+        "invariants": [
+          {
+            "id": "exactly_once_fulfillment",
+            "expected": 1,
+            "observed": 2,
+            "status": "fail",
+            "evidence": [
+              "sim_pi_1",
+              "delivery-1",
+              "delivery-2"
+            ]
+          },
+          {
+            "id": "no_duplicate_payment",
+            "expected": 1,
+            "observed": 1,
+            "status": "pass",
+            "evidence": [
+              "sim_pi_1"
+            ]
+          },
+          {
+            "id": "amount_consistency",
+            "expected": [
+              [
+                4999,
+                "usd"
+              ]
+            ],
+            "observed": [
+              [
+                4999,
+                "usd"
+              ]
+            ],
+            "status": "pass",
+            "evidence": [
+              "sim_pi_1"
+            ]
+          },
+          {
+            "id": "event_idempotency",
+            "expected": 1,
+            "observed": 2,
+            "status": "fail",
+            "evidence": [
+              "delivery-1",
+              "delivery-2"
+            ]
+          },
+          {
+            "id": "refund_consistency",
+            "expected": [],
+            "observed": [],
+            "status": "pass",
+            "evidence": []
+          },
+          {
+            "id": "refund_bounds",
+            "expected": [],
+            "observed": [],
+            "status": "pass",
+            "evidence": []
+          },
+          {
+            "id": "valid_paid_state",
+            "expected": "paid",
+            "observed": "paid",
+            "status": "pass",
+            "evidence": [
+              "sim_pi_1"
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "id": "n1",
+            "operation": "order",
+            "component": "runner",
+            "tick": 0,
+            "parents": [],
+            "evidence": {}
+          },
+          {
+            "id": "n2",
+            "operation": "charge",
+            "component": "runner",
+            "tick": 1,
+            "parents": [
+              "n1"
+            ],
+            "evidence": {}
+          },
+          {
+            "id": "n3",
+            "operation": "payment.succeeded",
+            "component": "provider",
+            "tick": 1,
+            "parents": [
+              "n2"
+            ],
+            "evidence": {
+              "event": "sim_evt_1",
+              "payment": "sim_pi_1",
+              "amount": 4999
+            }
+          },
+          {
+            "id": "n4",
+            "operation": "deliver",
+            "component": "runner",
+            "tick": 2,
+            "parents": [
+              "n1"
+            ],
+            "evidence": {}
+          },
+          {
+            "id": "n5",
+            "operation": "deliver event",
+            "component": "delivery",
+            "tick": 2,
+            "parents": [
+              "n4",
+              "n3"
+            ],
+            "evidence": {
+              "event": "sim_evt_1",
+              "delivery": "delivery-1"
+            }
+          },
+          {
+            "id": "n6",
+            "operation": "record status",
+            "component": "merchant",
+            "tick": 2,
+            "parents": [
+              "n5"
+            ],
+            "evidence": {
+              "before": "pending",
+              "after": "paid"
+            }
+          },
+          {
+            "id": "n7",
+            "operation": "record fulfilled",
+            "component": "merchant",
+            "tick": 2,
+            "parents": [
+              "n5"
+            ],
+            "evidence": {
+              "before": [],
+              "after": [
+                [
+                  "sim_evt_1",
+                  "delivery-1"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "n8",
+            "operation": "record processed",
+            "component": "merchant",
+            "tick": 2,
+            "parents": [
+              "n5"
+            ],
+            "evidence": {
+              "before": [],
+              "after": [
+                "sim_evt_1"
+              ]
+            }
+          },
+          {
+            "id": "n9",
+            "operation": "duplicate",
+            "component": "fault",
+            "tick": 3,
+            "parents": [
+              "n1"
+            ],
+            "evidence": {
+              "checkpoint": "merchant.delivery"
+            }
+          },
+          {
+            "id": "n10",
+            "operation": "deliver event",
+            "component": "delivery",
+            "tick": 3,
+            "parents": [
+              "n9",
+              "n3",
+              "n5"
+            ],
+            "evidence": {
+              "event": "sim_evt_1",
+              "delivery": "delivery-2"
+            }
+          },
+          {
+            "id": "n11",
+            "operation": "record fulfilled",
+            "component": "merchant",
+            "tick": 3,
+            "parents": [
+              "n10"
+            ],
+            "evidence": {
+              "before": [
+                [
+                  "sim_evt_1",
+                  "delivery-1"
+                ]
+              ],
+              "after": [
+                [
+                  "sim_evt_1",
+                  "delivery-1"
+                ],
+                [
+                  "sim_evt_1",
+                  "delivery-2"
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "removed_indices": [
+        1
+      ],
+      "attempts": 11,
+      "minimization_budget_exhausted": false
+    }
+  ],
+  "comparison": {
+    "target": "resilient",
+    "amount": 4999,
+    "refund_amount": 2499,
+    "actions": [
+      "order",
+      "charge",
+      "deliver",
+      "duplicate"
+    ],
+    "faults": [
+      {
+        "index": 3,
+        "action": "duplicate",
+        "checkpoint": "merchant.delivery",
+        "description": "Repeat the original event ID"
+      }
+    ],
+    "observations": {
+      "payments": [
+        {
+          "id": "sim_pi_1",
+          "amount": 4999,
+          "currency": "usd",
+          "status": "succeeded",
+          "charge_id": "sim_ch_1"
+        }
+      ],
+      "refunds": [],
+      "merchant": {
+        "order": true,
+        "amount": 4999,
+        "currency": "usd",
+        "status": "paid",
+        "payment_id": "sim_pi_1",
+        "fulfilled": [
+          [
+            "sim_evt_1",
+            "delivery-1"
+          ]
+        ],
+        "refund_records": [],
+        "processed": [
+          "sim_evt_1"
+        ]
+      }
+    },
+    "invariants": [
+      {
+        "id": "exactly_once_fulfillment",
+        "expected": 1,
+        "observed": 1,
+        "status": "pass",
+        "evidence": [
+          "sim_pi_1",
+          "delivery-1"
+        ]
+      },
+      {
+        "id": "no_duplicate_payment",
+        "expected": 1,
+        "observed": 1,
+        "status": "pass",
+        "evidence": [
+          "sim_pi_1"
+        ]
+      },
+      {
+        "id": "amount_consistency",
+        "expected": [
+          [
+            4999,
+            "usd"
+          ]
+        ],
+        "observed": [
+          [
+            4999,
+            "usd"
+          ]
+        ],
+        "status": "pass",
+        "evidence": [
+          "sim_pi_1"
+        ]
+      },
+      {
+        "id": "event_idempotency",
+        "expected": 1,
+        "observed": 1,
+        "status": "pass",
+        "evidence": [
+          "delivery-1"
+        ]
+      },
+      {
+        "id": "refund_consistency",
+        "expected": [],
+        "observed": [],
+        "status": "pass",
+        "evidence": []
+      },
+      {
+        "id": "refund_bounds",
+        "expected": [],
+        "observed": [],
+        "status": "pass",
+        "evidence": []
+      },
+      {
+        "id": "valid_paid_state",
+        "expected": "paid",
+        "observed": "paid",
+        "status": "pass",
+        "evidence": [
+          "sim_pi_1"
+        ]
+      }
+    ],
+    "trace": [
+      {
+        "id": "n1",
+        "operation": "order",
+        "component": "runner",
+        "tick": 0,
+        "parents": [],
+        "evidence": {}
+      },
+      {
+        "id": "n2",
+        "operation": "charge",
+        "component": "runner",
+        "tick": 1,
+        "parents": [
+          "n1"
+        ],
+        "evidence": {}
+      },
+      {
+        "id": "n3",
+        "operation": "payment.succeeded",
+        "component": "provider",
+        "tick": 1,
+        "parents": [
+          "n2"
+        ],
+        "evidence": {
+          "event": "sim_evt_1",
+          "payment": "sim_pi_1",
+          "amount": 4999
+        }
+      },
+      {
+        "id": "n4",
+        "operation": "deliver",
+        "component": "runner",
+        "tick": 2,
+        "parents": [
+          "n1"
+        ],
+        "evidence": {}
+      },
+      {
+        "id": "n5",
+        "operation": "deliver event",
+        "component": "delivery",
+        "tick": 2,
+        "parents": [
+          "n4",
+          "n3"
+        ],
+        "evidence": {
+          "event": "sim_evt_1",
+          "delivery": "delivery-1"
+        }
+      },
+      {
+        "id": "n6",
+        "operation": "record status",
+        "component": "merchant",
+        "tick": 2,
+        "parents": [
+          "n5"
+        ],
+        "evidence": {
+          "before": "pending",
+          "after": "paid"
+        }
+      },
+      {
+        "id": "n7",
+        "operation": "record fulfilled",
+        "component": "merchant",
+        "tick": 2,
+        "parents": [
+          "n5"
+        ],
+        "evidence": {
+          "before": [],
+          "after": [
+            [
+              "sim_evt_1",
+              "delivery-1"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "n8",
+        "operation": "record processed",
+        "component": "merchant",
+        "tick": 2,
+        "parents": [
+          "n5"
+        ],
+        "evidence": {
+          "before": [],
+          "after": [
+            "sim_evt_1"
+          ]
+        }
+      },
+      {
+        "id": "n9",
+        "operation": "duplicate",
+        "component": "fault",
+        "tick": 3,
+        "parents": [
+          "n1"
+        ],
+        "evidence": {
+          "checkpoint": "merchant.delivery"
+        }
+      },
+      {
+        "id": "n10",
+        "operation": "deliver event",
+        "component": "delivery",
+        "tick": 3,
+        "parents": [
+          "n9",
+          "n3",
+          "n5"
+        ],
+        "evidence": {
+          "event": "sim_evt_1",
+          "delivery": "delivery-2"
+        }
+      }
+    ]
+  },
+  "enabled_faults": [
+    "duplicate"
+  ]
+}

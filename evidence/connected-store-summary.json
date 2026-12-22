@@ -1,0 +1,96 @@
+{
+  "source": "Independent FastAPI demonstration store, local recorded reports",
+  "discovery": {
+    "bfs": {
+      "algorithm": "bfs",
+      "seed": 42,
+      "exploration": {
+        "paths": 24,
+        "observed_states": 8,
+        "failing_paths": 0,
+        "reason": "path_limit",
+        "seconds": 0.16011908324435353,
+        "first_failure_seconds": null
+      },
+      "summary": {
+        "pass": 5,
+        "fail": 0,
+        "unsupported": 12,
+        "inconclusive": 0,
+        "pending": 0
+      },
+      "requests_used": 234,
+      "reached_operations": [
+        "charge",
+        "delay",
+        "deliver",
+        "drop",
+        "duplicate",
+        "inspect",
+        "order"
+      ]
+    },
+    "random": {
+      "algorithm": "random",
+      "seed": 42,
+      "exploration": {
+        "paths": 24,
+        "observed_states": 9,
+        "failing_paths": 0,
+        "reason": "path_limit",
+        "seconds": 0.14256325038149953,
+        "first_failure_seconds": null
+      },
+      "summary": {
+        "pass": 5,
+        "fail": 0,
+        "unsupported": 12,
+        "inconclusive": 0,
+        "pending": 0
+      },
+      "requests_used": 205,
+      "reached_operations": [
+        "charge",
+        "delay",
+        "deliver",
+        "drop",
+        "duplicate",
+        "inspect",
+        "order"
+      ]
+    },
+    "replay": {
+      "algorithm": "bfs",
+      "seed": 42,
+      "exploration": null,
+      "summary": {
+        "pass": 5,
+        "fail": 0,
+        "unsupported": 12,
+        "inconclusive": 0,
+        "pending": 0
+      },
+      "requests_used": 14,
+      "reached_operations": []
+    }
+  },
+  "cleanup": {
+    "remaining_fixture_rows": {
+      "orders": 0,
+      "events": 0,
+      "fulfillments": 0
+    },
+    "stripe_requests": 0
+  },
+  "sandbox": {
+    "amount_received": 4999,
+    "currency": "usd",
+    "status": "succeeded",
+    "livemode": false,
+    "repeated_checkout_same_order_and_intent": true,
+    "fulfillment_count": 1,
+    "event_count": 1,
+    "stripe_requests": 6,
+    "delivery": "Faultline locally re-signed Stripe event; no Stripe CLI forwarder"
+  }
+}
