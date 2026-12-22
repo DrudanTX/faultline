@@ -1,0 +1,87 @@
+{
+  "retry": {
+    "status": "sandbox_verified",
+    "provider": "stripe_sandbox",
+    "recorded_date": "2026-12-12",
+    "actions": [
+      "order",
+      "timeout_after",
+      "charge"
+    ],
+    "expected_amount": 4999,
+    "stripe_requests": 14,
+    "authenticated_webhook_events": 3,
+    "cases": {
+      "vulnerable": {
+        "capture_count": 2,
+        "provider_records": [
+          {
+            "amount": 4999,
+            "currency": "usd",
+            "status": "succeeded"
+          },
+          {
+            "amount": 4999,
+            "currency": "usd",
+            "status": "succeeded"
+          }
+        ],
+        "invariant_status": "fail"
+      },
+      "resilient": {
+        "capture_count": 1,
+        "provider_records": [
+          {
+            "amount": 4999,
+            "currency": "usd",
+            "status": "succeeded"
+          }
+        ],
+        "invariant_status": "pass"
+      }
+    }
+  },
+  "pay_rails": {
+    "status": "pass",
+    "provider": {
+      "livemode": false,
+      "amount": 4999,
+      "currency": "usd",
+      "status": "succeeded"
+    },
+    "charge_counts": [
+      {
+        "stage": "after_pay_charge",
+        "count": 1,
+        "all_invariants_passed": true
+      },
+      {
+        "stage": "first_notification",
+        "count": 1,
+        "all_invariants_passed": true
+      },
+      {
+        "stage": "repeated_notification",
+        "count": 1,
+        "all_invariants_passed": true
+      }
+    ],
+    "unsupported": [
+      "fulfillment",
+      "refunds",
+      "concurrent_delivery",
+      "timeout_after_capture"
+    ]
+  },
+  "independent_store": {
+    "amount_received": 4999,
+    "currency": "usd",
+    "status": "succeeded",
+    "livemode": false,
+    "repeated_checkout_same_order_and_intent": true,
+    "fulfillment_count": 1,
+    "event_count": 1,
+    "stripe_requests": 6,
+    "delivery": "Faultline locally re-signed Stripe event; no Stripe CLI forwarder"
+  }
+}

@@ -40,6 +40,12 @@ def demo():
     return JSONResponse(synthetic_demo(), headers={"Cache-Control": "public, max-age=60, s-maxage=3600"})
 
 
+@app.get("/api/verified-sandbox")
+def verified_sandbox():
+    # This allowlisted snapshot contains previously recorded outcomes, no Stripe credentials or object IDs.
+    return FileResponse(assets / "public-stripe-evidence.json", media_type="application/json")
+
+
 @app.get("/api/scenarios")
 def scenarios():
     return SCENARIOS

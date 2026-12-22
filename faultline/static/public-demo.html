@@ -35,7 +35,12 @@
       </div>
       <p id="status" class="status" role="status" aria-live="polite"></p>
       <p id="copy-status" class="status" role="status"></p>
-      <p class="mode-note"><strong>Public simulation only.</strong> The hosted site runs a fixed synthetic experiment. It accepts no application targets, payment credentials, or webhook deliveries. The local tool supports additional authorized testing.</p>
+      <p class="mode-note"><strong>Public simulation only.</strong> The hosted site runs a fixed synthetic experiment and displays previously recorded Stripe sandbox evidence. It accepts no application targets, payment credentials, or webhook deliveries. The local tool supports additional authorized testing.</p>
+    </section>
+    <section class="panel verified-evidence" id="verified-stripe" aria-labelledby="verified-stripe-title">
+      <h2 id="verified-stripe-title">Verified Stripe sandbox results</h2>
+      <p>Historical verification using genuine Stripe test payments. These results are separate from the live synthetic demo above.</p>
+      <div id="verified-stripe-result" aria-live="polite"><p>Loading previously verified results…</p></div>
     </section>
     <div class="layout">
       <aside aria-label="Sample scenarios">

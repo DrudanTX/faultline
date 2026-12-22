@@ -912,3 +912,43 @@ api("/api/scenarios").then(scenarios => {
     return details;
   }));
 }).catch(error => { setStatus(byId("scenarios"), error.message, true); });
+
+
+if (publicDemo) {
+  api("/api/verified-sandbox").then(data => {
+    const section = byId("verified-stripe-result");
+    const retry = data.retry;
+    const currency = retry.cases.vulnerable.provider_records[0].currency;
+    const table = el("table", undefined, "comparison");
+    const header = table.createTHead().insertRow();
+    for (const title of ["Sample store", "Expected captures", "Actual Stripe captures", "Expected total", "Actual captured total", "Outcome"]) {
+      const cell = el("th", title); cell.scope = "col"; header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const [target, record] of Object.entries(retry.cases)) {
+      const row = body.insertRow();
+      const name = el("th", storeNames[target]); name.scope = "row";
+      const total = record.provider_records.reduce((sum, payment) => sum + payment.amount, 0);
+      const failed = record.invariant_status === "fail";
+      row.append(name, el("td", "1"), el("td", record.capture_count, failed ? "fact" : ""),
+        el("td", money(retry.expected_amount, currency)), el("td", money(total, currency), failed ? "fact" : ""),
+        el("td", failed ? "Duplicate payment detected" : "Passed", failed ? "fact" : ""));
+    }
+    const scroll = el("div", undefined, "table-scroll"); scroll.append(table);
+    const pay = data.pay_rails;
+    const store = data.independent_store;
+    const details = detailSection("How the Stripe experiment was verified",
+      el("p", "The first Stripe test payment succeeded. Faultline suppressed the response at the application boundary, then retried. The vulnerable sample created a second payment; the resilient sample used stable idempotency keys."),
+      el("p", "Faultline independently retrieved genuine PaymentIntent and Charge records and checked captured amounts and statuses. " + retry.authenticated_webhook_events + " authenticated Stripe webhook events were matched. The historical experiment used " + retry.stripe_requests + " Stripe API requests."),
+      el("p", "The recorded sequence was " + retry.actions.join(" → ") + ". The public site creates no Stripe payments."),
+      disclose("Sanitized recorded evidence (JSON)", data));
+    section.replaceChildren(el("p", "Verified in Stripe sandbox · " + retry.recorded_date, "status-ready"),
+      el("h3", "Duplicate payment after a lost response"),
+      el("p", "Expected one successful " + money(retry.expected_amount, currency) + " payment for each sample order. Stripe confirmed the following actual captures."),
+      scroll, el("p", Object.values(retry.cases).reduce((sum, record) => sum + record.capture_count, 0) + " genuine Stripe test captures were independently verified across this comparison. The store with safeguards captured only one payment."), details,
+      el("h3", "Independent payment applications"),
+      el("p", "Pay for Rails passed the tested scenario. One " + money(pay.provider.amount, pay.provider.currency) + " sandbox charge remained after repeat notification handling; local records matched the provider."),
+      el("p", "The independent FastAPI demo store recorded one " + money(store.amount_received, store.currency) + " successful test payment and " + store.fulfillment_count + " fulfillment after repeated notification delivery. Checkout retry returned the same PaymentIntent."),
+      el("p", "The Pay experiment did not cover " + pay.unsupported.map(human).join(", ") + ". The demo store's Stripe event was retrieved and locally re-signed. These findings apply to the tested scenarios; no previously unknown external defect was discovered.", "hint"));
+  }).catch(() => setStatus(byId("verified-stripe-result"), "Saved Stripe evidence could not be loaded. No Stripe request was attempted.", true));
+}

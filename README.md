@@ -62,7 +62,7 @@ unsupported sandbox verification.
 ## Public demo
 
 The Vercel deployment has a separate read-only entrypoint. It exposes only a fixed
-500-path synthetic experiment, public assets, and scenario descriptions. It does
+500-path synthetic experiment, public assets, scenario descriptions, and historical sanitized Stripe sandbox evidence. It does
 not accept application targets, credentials, webhooks, or custom experiment budgets.
 Use the local console for connected application testing and genuine sandbox verification.
 

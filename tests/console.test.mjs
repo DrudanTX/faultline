@@ -211,6 +211,9 @@ test("public demo shows the fixed synthetic experiment without local controls", 
     await page.goto(origin);
     await page.getByText("Public simulation only.",{exact:true}).waitFor();
     assert.equal(await page.getByRole("button",{name:"Check Connection"}).count(),0);
+    await page.getByRole("heading",{name:"Verified Stripe sandbox results"}).waitFor();
+    await page.getByRole("row",{name:/Store with known bugs 1 2.*99\.98.*Duplicate payment detected/}).waitFor();
+    await page.getByRole("row",{name:/Store with safeguards 1 1.*49\.99.*Passed/}).waitFor();
     await page.getByRole("button",{name:"Try a Demo"}).click();
     await page.getByRole("heading",{name:"One order could ship twice"}).waitFor();
     await page.getByRole("row",{name:/Store with known bugs 1 actual \/ 1 expected 1 2/}).waitFor();
