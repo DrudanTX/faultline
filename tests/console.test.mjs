@@ -42,8 +42,11 @@ test("explores, inspects a causal node, compares, and reloads stored evidence", 
     const pageErrors = [];
     page.on("pageerror", error => pageErrors.push(error.message));
     await page.goto(origin);
+    await page.getByRole("button", { name: "Skip introduction" }).click();
     assert.equal(await page.getByLabel("Seed", { exact: true }).isVisible(), false);
+    await page.getByRole("button", { name: "Results", exact: true }).click();
     await page.getByRole("heading", { name: "Your test results will appear here" }).waitFor();
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
     await page.locator("#connect").click();
     await page.getByRole("heading", { name: "Initialize the connection" }).waitFor();
     await page.getByRole("button", { name: "Copy setup command" }).click();
@@ -55,13 +58,16 @@ test("explores, inspects a causal node, compares, and reloads stored evidence", 
     await page.getByRole("button", {name:"Copy for LLM"}).click();
     await page.getByText(/Repair prompt (copied|selected)/).waitFor();
     assert.equal(await page.getByRole("button", { name: "Run Tests" }).isEnabled(), false);
-    await page.locator("#integration > summary").click();
+    await page.getByRole("button", { name: "Scenario library", exact: true }).click();
+    await page.getByRole("heading", { name: "Scenario library" }).waitFor();
     await page.getByText("Repeated payment notification", { exact: true }).click();
     await page.getByText("A store might ship the same order twice.").waitFor();
     await page.getByText("Repeated payment notification", { exact: true }).click();
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
     await page.getByRole("button", { name: "Try a Demo" }).click();
     await page.getByText("Demo complete. Comparison saved.").waitFor();
     await page.getByRole("heading", { name: "One order could ship twice" }).waitFor();
+    await page.getByText("Detailed outcome comparison", { exact: true }).click();
     await page.getByRole("row", { name: /Store with known bugs 1 actual \/ 1 expected 1 2/ }).waitFor();
     await page.getByRole("row", { name: /Store with safeguards 1 actual \/ 1 expected 1 1/ }).waitFor();
     await page.getByText("5 → 4 steps after minimization").waitFor();
@@ -81,12 +87,14 @@ test("explores, inspects a causal node, compares, and reloads stored evidence", 
     }
     await page.reload();
     await page.getByRole("heading", { name: "Demo result" }).waitFor();
+    await page.getByRole("button", { name: "Experiments", exact: true }).click();
     await page.getByText("Advanced settings", { exact: true }).click();
     await page.getByLabel("Duplicate delivery only").check();
     await page.getByRole("button", { name: "Run custom test" }).click();
     await page.getByText("Run saved.").waitFor();
     await page.getByRole("heading", { name: "Confirmed findings" }).waitFor();
     await page.getByRole("button", { name: "Compare both sample stores" }).click();
+    await page.getByText("Detailed outcome comparison", { exact: true }).click();
     await page.getByRole("row", { name: /Store with safeguards 1 actual \/ 1 expected 1 1/ }).waitFor();
     assert.deepEqual(pageErrors, []);
   } finally {
@@ -130,6 +138,7 @@ test("checks a connected local app and explains unsupported outcomes", async () 
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(origin);
+    await page.getByRole("button", { name: "Skip introduction" }).click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("#connect").click();
     await page.getByRole("button", { name: "Check Connection" }).click();
@@ -209,13 +218,17 @@ test("public demo shows the fixed synthetic experiment without local controls", 
     page.on("pageerror", error => errors.push(error.message));
     page.on("request", request => requests.push(request.url()));
     await page.goto(origin);
+    await page.getByRole("button", { name: "Skip introduction" }).click();
     await page.getByText("Public simulation only.",{exact:true}).waitFor();
     assert.equal(await page.getByRole("button",{name:"Check Connection"}).count(),0);
+    await page.getByRole("button",{name:"Stripe evidence",exact:true}).click();
     await page.getByRole("heading",{name:"Verified Stripe sandbox results"}).waitFor();
     await page.getByRole("row",{name:/Store with known bugs 1 2.*99\.98.*Duplicate payment detected/}).waitFor();
     await page.getByRole("row",{name:/Store with safeguards 1 1.*49\.99.*Passed/}).waitFor();
+    await page.getByRole("button",{name:"Overview",exact:true}).click();
     await page.getByRole("button",{name:"Try a Demo"}).click();
     await page.getByRole("heading",{name:"One order could ship twice"}).waitFor();
+    await page.getByText("Detailed outcome comparison", { exact: true }).click();
     await page.getByRole("row",{name:/Store with known bugs 1 actual \/ 1 expected 1 2/}).waitFor();
     await page.getByRole("row",{name:/Store with safeguards 1 actual \/ 1 expected 1 1/}).waitFor();
     await page.getByRole("heading",{name:"What happened, step by step"}).waitFor();
@@ -227,5 +240,101 @@ test("public demo shows the fixed synthetic experiment without local controls", 
       const stop = new Promise(resolve => server.once("exit", resolve));
       server.kill(); await stop;
     }
+  }
+});
+
+test("first-visit introduction runs a genuine simulation and preserves single-page navigation", async () => {
+  const work = mkdtempSync(join(tmpdir(), "faultline-tour-browser-"));
+  const socket = await port();
+  const origin = "http://127.0.0.1:" + socket;
+  const server = spawn(process.env.FAULTLINE_BIN || ".venv/bin/faultline",
+    ["dashboard", "--port", String(socket)],
+    { env: {...process.env, FAULTLINE_DB: join(work, "runs.db"), FAULTLINE_ENABLE_SANDBOX: "0"}, stdio: "ignore" });
+  let browser;
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      if (await fetch(origin + "/api/health").then(r => r.ok).catch(() => false)) { ready = true; break; }
+      await delay(100);
+    }
+    assert.ok(ready);
+    browser = await chromium.launch(process.env.CHROME_CHANNEL ? {channel: process.env.CHROME_CHANNEL} : {});
+    const page = await browser.newPage({viewport: {width: 1440, height: 900}, colorScheme: "dark", reducedMotion: "reduce"});
+    const errors = [], requests = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("request", request => requests.push(request.url()));
+    await page.goto(origin);
+    const next = page.getByRole("button", {name: "Continue"});
+    const checkLayout = async step => {
+      for (const [width, height] of [[1280,800],[1440,900],[1920,1080]]) {
+        await page.setViewportSize({width, height});
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "horizontal overflow step " + step);
+        assert.ok(await page.evaluate(() => document.getElementById("onboarding").scrollHeight <= innerHeight + 2), "vertical overflow step " + step + " at " + width);
+        assert.equal(await page.locator("#tour-heading").isVisible(), true);
+      }
+      await page.setViewportSize({width:1440,height:900});
+      if (process.env.FAULTLINE_TOUR_SCREENSHOTS) {
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await page.screenshot({path:join(process.env.FAULTLINE_TOUR_SCREENSHOTS, "step-" + step + ".png")});
+      }
+    };
+    await page.getByRole("heading", {name:"What happens when a payment goes wrong?"}).waitFor();
+    await page.getByRole("button", {name:"Follow the purchase"}).click();
+    await page.getByRole("button", {name:"Follow the purchase"}).click();
+    await page.getByText("The store marks the order paid").waitFor();
+    await checkLayout(1);
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("heading", {name:"One purchase. Two charges."}).waitFor();
+    for (let index = 0; index < 3; index++) await page.getByRole("button", {name:"Next event"}).click();
+    await page.getByText("$99.98", {exact:true}).waitFor();
+    await checkLayout(2);
+    await page.getByRole("button", {name:"Replay scenario"}).click();
+    assert.equal(await page.getByText("$99.98", {exact:true}).isVisible(), false);
+    await page.getByRole("button", {name:"Back",exact:true}).click();
+    await page.getByRole("heading", {name:"What happens when a payment goes wrong?"}).waitFor();
+    await next.click();
+    await next.click();
+    await checkLayout(3);
+    await next.click();
+    await page.getByRole("button", {name:"Run experiment",exact:true}).click();
+    await page.locator("#tour-content").getByText("Confirmed findings", {exact:true}).waitFor();
+    assert.ok(await page.locator("#tour-content").getByText("Sequences explored", {exact:true}).isVisible());
+    assert.ok(requests.some(url => url.endsWith("/api/demo")));
+    await checkLayout(4);
+    await page.getByText("Full failure timeline and technical evidence").click();
+    await page.locator("#tour-content").getByText("Same notification delivered again", {exact:true}).waitFor();
+    await page.getByText("Full failure timeline and technical evidence").click();
+    await next.click();
+    await checkLayout(5);
+    await next.click();
+    await checkLayout(6);
+    await page.getByRole("button",{name:"Open the full dashboard"}).click();
+    for (const id of ["overview","experiments","results","connection","scenarios"]) assert.ok(await page.locator("#"+id).isVisible());
+    await page.reload();
+    assert.equal(await page.locator("#onboarding").isVisible(),false);
+    await page.getByRole("button",{name:"Introduction",exact:true}).click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#onboarding").isVisible(),false);
+    await page.getByRole("button",{name:"Introduction",exact:true}).click();
+    await page.getByRole("button",{name:"Skip introduction"}).click();
+    assert.equal(await page.locator("#onboarding").isVisible(),false);
+    await page.getByRole("button",{name:"Introduction",exact:true}).click();
+    for (let step = 0; step < 5; step++) await page.getByRole("button",{name:"Continue"}).click();
+    await page.getByRole("button",{name:"Connect my application",exact:true}).click();
+    assert.equal(new URL(page.url()).hash,"#connection");
+    await page.getByRole("button",{name:"Introduction",exact:true}).click();
+    for (let step = 0; step < 5; step++) await page.getByRole("button",{name:"Continue"}).click();
+    await page.getByRole("button",{name:"Explore the interactive demo",exact:true}).click();
+    assert.equal(new URL(page.url()).hash,"#results");
+    await page.getByRole("heading",{name:"Demo result"}).waitFor();
+    assert.ok(!requests.some(url => url.includes("api.stripe.com")));
+    assert.deepEqual(errors,[]);
+  } finally {
+    await browser?.close();
+    if (server.pid && server.exitCode === null) {
+      const stop = new Promise(resolve => server.once("exit",resolve));
+      server.kill(); await stop;
+    }
+    rmSync(work,{recursive:true,force:true});
   }
 });

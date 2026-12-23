@@ -78,3 +78,22 @@ remain separate milestones. See the [adapter review](docs/ADAPTER_GUIDE.md).
 A third-party adapter, the Next.js console and background jobs, and a
 standalone presentation deck remain unfinished. DEMO.md contains a timed
 presentation script and technical walkthrough.
+
+## Console experience review
+
+- Audited the rendered local and public dashboards, including sample discovery,
+  merchant comparison, causal graph inspection, and connected demo-store tests.
+- Reorganized the frontend into focused views with a shared navigation system,
+  outcome comparisons, clearer execution states, recent-run metrics, and
+  collapsible connection diagnostics. The public build retains historical
+  Stripe evidence and its fixed simulation-only interface.
+- Verified in isolated browser tests and with the existing Python regression
+  suite. No additional Stripe payments or changes to verified evidence.
+
+- Added a first-visit, six-step interactive introduction and a continuous
+  single-page dashboard with section navigation. The walkthrough explains a
+  normal purchase, a synthetic duplicate charge, and the available testing
+  modes. Its experiment calls the existing demo endpoint and displays actual
+  findings, expected/actual observations and replay evidence. Completion is
+  stored in the browser. The original palette and sandbox restrictions remain.
+  Browser coverage exercises all six steps at 1280×800, 1440×900 and 1920×1080.

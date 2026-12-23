@@ -69,6 +69,32 @@ const actionLabels = {
 const money = (amount, currency = "usd") => new Intl.NumberFormat("en-US", {style: "currency", currency: currency.toUpperCase()}).format(amount / 100);
 const publicDemo = document.body.dataset.mode === "public-demo";
 let selection = 0;
+function showView(name, updateHash = true) {
+  const screens = [...document.querySelectorAll("[data-screen]")];
+  if (!screens.some(screen => screen.dataset.screen === name)) name = "overview";
+  const section = screens.find(screen => screen.dataset.screen === name);
+  for (const button of document.querySelectorAll(".rail [data-view]")) {
+    if (button.dataset.view === name) {
+      button.setAttribute("aria-current", "page");
+      byId("breadcrumb").textContent = button.textContent.trim();
+    } else button.removeAttribute("aria-current");
+  }
+  if (updateHash && location.hash !== "#" + name) history.pushState(null, "", "#" + name);
+  if (updateHash || location.hash) {
+    if (name === "overview") window.scrollTo(0, 0);
+    else section.scrollIntoView({block: "start"});
+  }
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-view]");
+  if (button) {
+    setStatus(byId("status"), "");
+    setStatus(byId("copy-status"), "");
+    showView(button.dataset.view);
+  }
+});
+window.addEventListener("popstate", () => showView(location.hash.slice(1), false));
+showView(location.hash.slice(1), false);
 
 function impact(outcome) {
   if (outcome.id === "exactly_once_fulfillment") {
@@ -147,7 +173,7 @@ function trace(nodes, primaryInvariant) {
   const canvas = el("canvas");
   graph.append(canvas);
   box.append(graph);
-  root.append(box, detail, technical);
+  root.append(el("p", "Arrows show causal dependencies. Red nodes indicate interruptions. Scroll to follow the sequence.", "hint"), box, detail, technical);
   for (const node of nodes) {
     const parents = node.parents.map(id => ordered.get(id)).filter(Boolean);
     const depth = parents.length ? Math.max(...parents.map(parent => parent.depth)) + 1 : 0;
@@ -180,9 +206,13 @@ function trace(nodes, primaryInvariant) {
   const height = 16 + 72 * Math.max(1, ...columns.values());
   graph.style.width = width + "px";
   graph.style.height = height + "px";
-  canvas.width = width;
-  canvas.height = height;
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
   const context = canvas.getContext("2d");
+  context.scale(scale, scale);
   const colors = getComputedStyle(document.body);
   for (const {fromX, fromY, toX, toY, fault} of edges) {
     context.strokeStyle = colors.getPropertyValue(fault ? "--fault" : "--muted").trim();
@@ -344,6 +374,45 @@ function outcomeText(outcome) {
   return "Expected and observed values differ; see the technical details.";
 }
 
+function outcomeVisual(cases) {
+  const root = el("div", undefined, "outcome-grid");
+  for (const [target, value] of Object.entries(cases)) {
+    const card = el("div", undefined, "outcome-card");
+    card.append(el("h3", storeNames[target] ?? human(target)));
+    for (const [id, label] of [["no_duplicate_payment", "Captured payments"], ["exactly_once_fulfillment", "Fulfillments"]]) {
+      const row = value.invariants.find(item => item.id === id);
+      if (!row) continue;
+      const line = el("div", undefined, "outcome-line");
+      const numbers = el("div", undefined, "outcome-numbers");
+      numbers.append(el("strong", row.observed, row.status === "fail" ? "fact" : ""), el("span", " / " + row.expected + " expected" + (row.status === "pending" ? " · pending" : "")));
+      const bar = el("div", undefined, "outcome-bar");
+      const fill = el("span", undefined, row.status === "fail" ? "bad" : "");
+      const expected = Number(row.expected), observed = Number(row.observed);
+      const max = Math.max(1, ...Object.values(cases).flatMap(entry => {
+        const result = entry.invariants.find(item => item.id === id);
+        return result ? [Number(result.expected), Number(result.observed)] : [];
+      }));
+      fill.style.width = 100 * observed / max + "%";
+      const marker = el("i"); marker.style.left = 100 * expected / max + "%";
+      bar.append(fill, marker);
+      line.append(el("span", label), numbers, bar);
+      card.append(line);
+    }
+    const captures = value.invariants.find(item => item.id === "no_duplicate_payment");
+    const currency = value.observations?.merchant?.currency ?? "usd";
+    const captured = value.observations?.payments?.filter(payment => payment.status === "succeeded");
+    if (captures && Array.isArray(captured) && captured.every(payment => payment.currency === currency)) {
+      const expected = value.amount * captures.expected;
+      const actual = captured.reduce((total, payment) => total + payment.amount, 0);
+      const total = el("div", undefined, "amount-comparison");
+      total.append(el("span", "Captured total"), el("strong", money(actual, currency), actual !== expected ? "fact" : ""), el("small", money(expected, currency) + " expected"));
+      card.append(total);
+    }
+    root.append(card);
+  }
+  return root;
+}
+
 function outcomeTable(cases) {
   const table = el("table", undefined, "comparison");
   const header = table.createTHead().insertRow();
@@ -465,7 +534,7 @@ function showFailure(finding, demoComparison) {
   const comparisons = el("div");
   const comparisonEvidence = el("div");
   function showComparison(cases) {
-    comparisons.replaceChildren(outcomeTable(cases));
+    comparisons.replaceChildren(outcomeVisual(cases), detailSection("Detailed outcome comparison", outcomeTable(cases)));
     if (Object.keys(cases).length < 2) return;
     comparisonEvidence.replaceChildren(disclose("Compared invariant results",
       Object.fromEntries(Object.entries(cases).map(([target, value]) => [
@@ -520,7 +589,7 @@ function showRun(run) {
   const summary = byId("summary");
   const metrics = el("div", undefined, "metrics");
   for (const [label, value] of [
-    ["Paths executed", run.summary.paths], ["Unique states", run.summary.states],
+    ["Sequences tested", run.summary.paths], ["Unique states", run.summary.states],
     ["States pruned", run.summary.pruned], [publicDemo ? "Findings" : "Saved findings", run.findings.length]
   ]) {
     const metric = el("div", undefined, "metric");
@@ -536,14 +605,14 @@ function showRun(run) {
     human(run.summary.reason);
   const details = el("details");
   details.append(el("summary", "Run details and exports"), el("p", info),
-    el("p", "A path is one sequence of operations. Breadth-first exploration tries shorter sequences first; seeded random exploration makes reproducible choices."), metrics,
+    el("p", "A path is one sequence of operations. Breadth-first exploration tries shorter sequences first; seeded random exploration makes reproducible choices."),
     disclose("Exploration configuration (JSON)", {algorithm: run.algorithm, seed: run.seed, budget: run.budget, summary: run.summary}), toolbar);
   const resultTitle = el("h2", run.comparison ? "Demo result" : "Run results");
   resultTitle.id = "results-title";
   summary.classList.remove("empty-state");
   summary.replaceChildren(resultTitle,
-    el("p", run.summary.paths + " test sequences explored · " + (publicDemo ? "Public synthetic simulation" : "Local simulation")),
-    el("p", run.findings.length ? "Faultline found " + run.findings.length + (run.findings.length === 1 ? " reproducible failure." : " reproducible failures.") + " Open a finding to understand the result." : "No failures were observed within this test budget. Other sequences may still reveal issues."), details);
+    el("p", (publicDemo ? "Public synthetic simulation" : "Local simulation") + " · " + (storeNames[run.target] ?? human(run.target))),
+    el("p", run.findings.length ? "Faultline found " + run.findings.length + (run.findings.length === 1 ? " reproducible failure." : " reproducible failures.") + (run.findings.length > 1 ? " Select a finding to inspect it." : "") : "No failures were observed within this test budget. Other sequences may still reveal issues."), metrics, details);
   byId("finding").hidden = true;
   if (!run.findings.length) {
     summary.append(el("h3", "No failures observed within this run’s limits"));
@@ -552,6 +621,8 @@ function showRun(run) {
   const buttons = run.findings.map(finding => {
     const outcome = finding.minimized.invariants.find(row => row.id === finding.invariant);
     const button = el("button", impact(outcome)[0] + " · " + (actionLabels[finding.minimized.actions.at(-1)] ?? human(finding.minimized.actions.at(-1))));
+    button.title = human(finding.invariant);
+    button.append(el("small", human(finding.invariant) + " · " + finding.minimized.actions.length + " steps", "run-id"));
     button.type = "button";
     button.addEventListener("click", () => {
       for (const choice of choices.children) choice.setAttribute("aria-pressed", String(choice === button));
@@ -568,18 +639,25 @@ async function showHistory(autoOpen = false) {
   const history = byId("history");
   const rows = await api("/api/runs");
   history.replaceChildren();
+  const metrics = byId("overview-metrics");
+  metrics.replaceChildren(...[["Recent saved runs", rows.length], ["Sequences in recent runs", rows.reduce((sum, row) => sum + row.summary.paths, 0)], ["Findings in recent runs", rows.reduce((sum, row) => sum + row.findings.length, 0)]].map(([label, value]) => {
+    const item = el("div", undefined, "metric"); item.append(el("strong", value), label); return item;
+  }));
   if (!rows.length) history.append(el("p", "No saved tests yet. Try the demo to create one.", "hint"));
   for (const row of rows) {
-    const button = el("button", (storeNames[row.target] ?? human(row.target)) + " · " + row.findings.length + " findings");
-    button.append(el("small", row.id.slice(0, 8), "run-id"));
+    const button = el("button", (storeNames[row.target] ?? human(row.target)) + " · " + row.findings.length + (row.findings.length === 1 ? " finding" : " findings"));
+    const timestamp = new Date(row.created_at);
+    const date = Number.isNaN(timestamp.getTime()) ? "" : timestamp.toLocaleString() + " · ";
+    button.append(el("small", date + row.id.slice(0, 8), "run-id"));
     button.title = row.id;
-    button.addEventListener("click", async () => {
+    button.addEventListener("click", async event => {
+      if (event.isTrusted) showView("results");
       const request = ++selection;
       history.querySelectorAll("button").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
-      setStatus(byId("status"), "Loading saved test…");
+      if (event.isTrusted || location.hash === "#results") setStatus(byId("status"), "Loading saved test…");
       try {
         const data = await api("/api/runs/" + row.id);
-        if (selection === request) { showRun(data); setStatus(byId("status"), "Saved test loaded."); }
+        if (selection === request) { showRun(data); if (event.isTrusted || location.hash === "#results") setStatus(byId("status"), "Saved test loaded."); }
       } catch (error) {
         setStatus(byId("status"), error.message, true);
       }
@@ -589,15 +667,24 @@ async function showHistory(autoOpen = false) {
   if (autoOpen && rows.length && selection === 0) history.firstChild.click();
 }
 
+async function fetchDemo() {
+  return publicDemo ? api("/api/demo") : api("/api/demo", {
+    method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({})
+  });
+}
+
 async function launch(path, payload, pending) {
   const status = byId("status");
   const request = ++selection;
   const buttons = [byId("demo"), byId("explore").querySelector("button")];
   buttons.forEach(button => { button.disabled = true; });
+  showView("results");
+  byId("finding").hidden = true;
+  byId("summary").replaceChildren(el("h2", "Running experiment…"), el("p", pending, "pending-message"));
   setStatus(status, pending);
   byId("summary").setAttribute("aria-busy", "true");
   try {
-    const run = await api(path, {
+    const run = path === "/api/demo" ? await fetchDemo() : await api(path, {
       method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(payload)
     });
     if (selection === request) { showRun(run); focusSection(byId("summary")); }
@@ -605,6 +692,7 @@ async function launch(path, payload, pending) {
     setStatus(status, run.comparison ? "Demo complete. Comparison saved." : "Run saved.");
   } catch (error) {
     setStatus(status, error.message, true);
+    byId("summary").replaceChildren(el("h2", "Experiment could not complete"), el("p", error.message), el("p", "Check local dashboard availability, then try again."));
   } finally {
     byId("summary").removeAttribute("aria-busy");
     buttons.forEach(button => { button.disabled = false; });
@@ -615,14 +703,18 @@ if (publicDemo) {
   byId("demo").addEventListener("click", async () => {
     const button = byId("demo");
     button.disabled = true;
+    showView("results");
+    byId("finding").hidden = true;
+    byId("summary").replaceChildren(el("h2", "Running sample simulation…"), el("p", "Exploring and comparing sample stores.", "pending-message"));
     byId("summary").setAttribute("aria-busy", "true");
     setStatus(byId("status"), "Loading the bounded sample simulation and comparing both stores…");
     try {
-      showRun(await api("/api/demo"));
+      showRun(await fetchDemo());
       setStatus(byId("status"), "Sample simulation complete. Comparison ready.");
       focusSection(byId("summary"));
     } catch (error) {
       setStatus(byId("status"), "The public demo could not load. Try again in a moment.", true);
+      byId("summary").replaceChildren(el("h2", "Demo could not load"), el("p", "Return to Overview to retry."));
     } finally {
       byId("summary").removeAttribute("aria-busy");
       button.disabled = false;
@@ -661,7 +753,7 @@ function describeCheck(row) {
   const name = el("strong", checkNames[row.check] ?? human(row.check));
   name.title = row.check;
   const stage = row.stage ? (row.stage === "repeat_webhook_acceptance" ? "After repeated notification. " : "After first notification. ") : "";
-  body.append(name, el("p", stage + explanation + (row.detail ? " " + row.detail : ""), "check-description"));
+  body.append(name, el("p", stage + (key === "pass" ? "" : explanation) + (row.detail ? " " + row.detail : ""), "check-description"));
   item.append(state, body);
   return item;
 }
@@ -805,7 +897,7 @@ function showIntegration(data, action = "check") {
   }
   const repair = repairPanel(data, action);
   if (repair) output.push(repair);
-  if (diagnostics.length) output.push(el("h3", "Connection checks"), checkList(diagnostics));
+
   if (outcomes.length) {
     const tally = el("div", undefined, "result-tally");
     for (const [key, [label]] of Object.entries(statusInfo)) {
@@ -816,8 +908,11 @@ function showIntegration(data, action = "check") {
       tally.append(item);
     }
     if (action === "discover") output.push(el("h3", "Discovery results"), ...discoveryDetails(data));
-    output.push(el("h3", action === "discover" ? "Discovery checks" : "Test results"), tally, el("p", "Passing checks met their expected results in this run. Unsupported or inconclusive checks provide no passing evidence."), checkList(outcomes));
+    output.push(el("h3", action === "discover" ? "Discovery checks" : "Test results"), tally, el("p", "Passing checks met their expected results in this run. Unsupported or inconclusive checks provide no passing evidence."), checkList(outcomes.filter(row => !["unsupported", "skipped"].includes(row.status.toLowerCase()))));
+    const unsupported = outcomes.filter(row => ["unsupported", "skipped"].includes(row.status.toLowerCase()));
+    if (unsupported.length) output.push(detailSection("Unsupported or unverified checks (" + unsupported.length + ")", checkList(unsupported)));
   }
+  if (diagnostics.length) output.push(detailSection("Connection checks (" + diagnostics.length + ")", checkList(diagnostics)));
   const discoveryReady = status.mode === "simulation" && status.level === "full" && !uncertain &&
     status.discovery?.scoped_reset && status.discovery.reset_hooks && status.discovery.declaration_valid &&
     ["order", "charge", "deliver"].every(op => status.discovery.declared_operations.includes(op));
@@ -865,9 +960,7 @@ integrationCheck.addEventListener("click", () => integrationRequest("check"));
 integrationRun.addEventListener("click", () => integrationRequest("test"));
 integrationDiscover.addEventListener("click", () => integrationRequest("discover"));
 byId("connect").addEventListener("click", () => {
-  const section = byId("integration");
-  section.open = true;
-  focusSection(section);
+  showView("connection");
 });
 
 }
@@ -895,7 +988,7 @@ document.addEventListener("click", async event => {
 });
 
 api("/api/scenarios").then(scenarios => {
-  const library = byId("scenarios");
+  const library = byId("scenario-list");
   library.replaceChildren(...Object.entries(scenarios).map(([key, actions]) => {
     const [title, what, why, check] = scenarioInfo[key] ?? [human(key), "A built-in payment sequence.", "Unexpected events can affect payments.", "Applicable payment and store checks."];
     const details = el("details");
@@ -911,7 +1004,7 @@ api("/api/scenarios").then(scenarios => {
     details.append(summary, content);
     return details;
   }));
-}).catch(error => { setStatus(byId("scenarios"), error.message, true); });
+}).catch(error => { setStatus(byId("scenario-list"), error.message, true); });
 
 
 if (publicDemo) {
@@ -935,6 +1028,21 @@ if (publicDemo) {
         el("td", failed ? "Duplicate payment detected" : "Passed", failed ? "fact" : ""));
     }
     const scroll = el("div", undefined, "table-scroll"); scroll.append(table);
+    const comparison = el("div", undefined, "outcome-grid");
+    const maximum = Math.max(...Object.values(retry.cases).map(record => record.capture_count));
+    for (const [target, record] of Object.entries(retry.cases)) {
+      const card = el("div", undefined, "outcome-card");
+      const failed = record.invariant_status === "fail";
+      const total = record.provider_records.reduce((sum, payment) => sum + payment.amount, 0);
+      const amount = el("div", undefined, "amount-comparison");
+      amount.append(el("span", "Actual captured total"), el("strong", money(total, currency), failed ? "fact" : ""), el("small", money(retry.expected_amount, currency) + " expected"));
+      const bar = el("div", undefined, "outcome-bar");
+      const fill = el("span", undefined, failed ? "bad" : "");
+      fill.style.width = (100 * record.capture_count / maximum) + "%";
+      bar.append(fill);
+      card.append(el("h3", storeNames[target]), amount, bar, el("p", record.capture_count + (record.capture_count === 1 ? " captured payment" : " captured payments"), failed ? "fact" : "status-ready"));
+      comparison.append(card);
+    }
     const pay = data.pay_rails;
     const store = data.independent_store;
     const details = detailSection("How the Stripe experiment was verified",
@@ -942,13 +1050,283 @@ if (publicDemo) {
       el("p", "Faultline independently retrieved genuine PaymentIntent and Charge records and checked captured amounts and statuses. " + retry.authenticated_webhook_events + " authenticated Stripe webhook events were matched. The historical experiment used " + retry.stripe_requests + " Stripe API requests."),
       el("p", "The recorded sequence was " + retry.actions.join(" → ") + ". The public site creates no Stripe payments."),
       disclose("Sanitized recorded evidence (JSON)", data));
+    const overview = byId("overview-metrics");
+    for (const [label, value] of [["Genuine test captures", Object.values(retry.cases).reduce((sum, row) => sum + row.capture_count, 0)], ["Authenticated webhook events", retry.authenticated_webhook_events], ["Stripe API requests (historical)", retry.stripe_requests]]) {
+      const metric = el("div", undefined, "metric"); metric.append(el("strong", value), label); overview.append(metric);
+    }
     section.replaceChildren(el("p", "Verified in Stripe sandbox · " + retry.recorded_date, "status-ready"),
       el("h3", "Duplicate payment after a lost response"),
       el("p", "Expected one successful " + money(retry.expected_amount, currency) + " payment for each sample order. Stripe confirmed the following actual captures."),
-      scroll, el("p", Object.values(retry.cases).reduce((sum, record) => sum + record.capture_count, 0) + " genuine Stripe test captures were independently verified across this comparison. The store with safeguards captured only one payment."), details,
+      comparison, scroll, el("p", Object.values(retry.cases).reduce((sum, record) => sum + record.capture_count, 0) + " genuine Stripe test captures were independently verified across this comparison. The store with safeguards captured only one payment."), details,
       el("h3", "Independent payment applications"),
       el("p", "Pay for Rails passed the tested scenario. One " + money(pay.provider.amount, pay.provider.currency) + " sandbox charge remained after repeat notification handling; local records matched the provider."),
       el("p", "The independent FastAPI demo store recorded one " + money(store.amount_received, store.currency) + " successful test payment and " + store.fulfillment_count + " fulfillment after repeated notification delivery. Checkout retry returned the same PaymentIntent."),
       el("p", "The Pay experiment did not cover " + pay.unsupported.map(human).join(", ") + ". The demo store's Stripe event was retrieved and locally re-signed. These findings apply to the tested scenarios; no previously unknown external defect was discovered.", "hint"));
   }).catch(() => setStatus(byId("verified-stripe-result"), "Saved Stripe evidence could not be loaded. No Stripe request was attempted.", true));
 }
+
+/* The introduction uses the same demo endpoint and result renderer as the workbench. */
+const tour = byId("onboarding");
+const tourContent = byId("tour-content");
+const tourPreference = "faultline-introduction-complete-v1";
+let tourStep = 0;
+let purchaseStep = 0;
+let normalStage = 0;
+let tourRun = null;
+let tourError = "";
+let tourRunning = false;
+const tourTitles = [
+  "What happens when a payment goes wrong?",
+  "One purchase. Two charges.",
+  "Find the problem before your customers do.",
+  "Find your first payment bug.",
+  "Choose how you want to test.",
+  "You're ready to explore Faultline."
+];
+const tourDescriptions = [
+  "Faultline helps businesses discover problems in their payment systems before they affect real customers.",
+  "A payment can succeed even when the store never receives its confirmation. Follow what happens if the store tries again.",
+  "Faultline deliberately recreates payment interruptions in a controlled testing environment and checks the resulting records.",
+  "Run an actual experiment against a sample store with known bugs. Faultline explores possible interruptions and shortens any sequence that causes a failure.",
+  "Choose the environment that matches what you're testing. Each has different evidence and requirements.",
+  "You can now run experiments, examine findings and connect an isolated local application from the dashboard."
+];
+
+function tourButton(label, action, primary = false) {
+  const button = el("button", label, primary ? "primary" : "");
+  button.type = "button";
+  button.addEventListener("click", action);
+  return button;
+}
+
+function tourBox(title, subtitle, className = "") {
+  const box = el("div", undefined, "tour-box " + className);
+  box.append(el("h3", title), el("p", subtitle));
+  return box;
+}
+
+function purchaseDiagram() {
+  const visual = el("div", undefined, "tour-diagram");
+  visual.append(el("p", "Illustrative purchase · No real money", "tour-kicker"));
+  const flow = el("div", undefined, "purchase-flow");
+  const actors = [["Customer", "Places an order", "$49.99"], ["Online store", "Requests a payment", "Order #1042"], ["Payment processor", "Confirms the payment", "Approved"]];
+  for (const [index, actor] of actors.entries()) {
+    const node = tourBox(actor[0], actor[1], "purchase-node");
+    node.append(el("strong", index <= normalStage ? actor[2] : "Waiting", "purchase-value"));
+    if (index === normalStage) node.classList.add("active-stage");
+    flow.append(node);
+    if (index < actors.length - 1) {
+      const arrow = el("span", "→", "purchase-arrow");
+      arrow.setAttribute("aria-hidden", "true"); flow.append(arrow);
+    }
+  }
+  const returnLine = el("div", "←  Confirmation returns to the store", "confirmation-line");
+  const stageDescriptions = [
+    ["The customer buys a product", "The customer submits an order to the store for $49.99."],
+    ["The store asks for payment", "The store tells the payment processor how much the customer owes."],
+    ["The store marks the order paid", "Once the payment response arrives, the store can prepare the customer's shipment."]
+  ];
+  const note = tourBox(...stageDescriptions[normalStage], "tour-confirmation");
+  returnLine.hidden = normalStage !== 2;
+  const advance = tourButton(normalStage === 2 ? "Replay purchase" : "Follow the purchase", () => { normalStage = (normalStage + 1) % 3; renderTour("normal-next"); });
+  advance.id = "normal-next";
+  visual.append(flow, returnLine, note, advance);
+  return visual;
+}
+
+const purchaseEvents = [
+  ["Customer checks out", "The order costs $49.99. No payment has been captured yet."],
+  ["The payment succeeds", "The processor captures $49.99, but the store loses the successful response."],
+  ["The store retries", "It sends a new payment request instead of checking the original one."],
+  ["A second charge succeeds", "Two successful payments now exist for one purchase. The customer paid $99.98."]
+];
+function purchaseExperiment() {
+  const visual = el("div", undefined, "tour-diagram");
+  visual.append(el("p", "Illustrative scenario · No real money", "tour-kicker"));
+  const events = el("ol", undefined, "purchase-events");
+  purchaseEvents.forEach(([title, description], index) => {
+    const item = el("li", undefined, index === purchaseStep ? "current" : index < purchaseStep ? "complete" : "");
+    const marker = el("span", String(index + 1), "step-dot");
+    const copy = el("div"); copy.append(el("strong", title), el("p", description));
+    if (index === purchaseStep) item.setAttribute("aria-current", "step");
+    item.append(marker, copy);
+    events.append(item);
+  });
+  const actual = purchaseStep === 0 ? 0 : purchaseStep === 3 ? 9998 : 4999;
+  const figures = el("div", undefined, "tour-figures");
+  for (const [label, amount, fault] of [["Expected charge", 4999, false], ["Actual charged", actual, purchaseStep === 3], ["Additional charge", Math.max(0, actual - 4999), purchaseStep === 3]]) {
+    const figure = el("div"); figure.append(el("span", label), el("strong", money(amount), fault ? "fact" : "")); figures.append(figure);
+  }
+  const controls = el("div", undefined, "toolbar");
+  const replay = tourButton("Replay scenario", () => { purchaseStep = 0; renderTour("purchase-replay"); }); replay.id = "purchase-replay";
+  const advance = tourButton(purchaseStep === 3 ? "Scenario complete" : "Next event", () => { purchaseStep++; renderTour("purchase-next"); }, true);
+  advance.id = "purchase-next"; advance.disabled = purchaseStep === 3;
+  controls.append(advance, replay);
+  visual.append(events, figures, controls);
+  return visual;
+}
+
+function solutionDiagram() {
+  const visual = el("div", undefined, "tour-diagram");
+  visual.append(el("p", "How Faultline investigates", "tour-kicker"));
+  const list = el("ol", undefined, "solution-flow");
+  for (const [title, body] of [
+    ["Connect an application", "Use a sample store or a compatible local test application."],
+    ["Simulate failures", "Repeat notifications or interrupt payment confirmations."],
+    ["Discover problems", "Compare what the store and payment processor recorded."],
+    ["Understand the cause", "Reduce the problem to a short, reproducible sequence."]
+  ]) {
+    const item = el("li"); item.append(el("strong", title), el("small", body)); list.append(item);
+  }
+  visual.append(list, tourBox("Examples of payment rules", "A purchase should charge once. A paid order should ship once. Supported recovery paths should maintain correct records."));
+  return visual;
+}
+
+function experimentDiagram() {
+  const visual = el("div", undefined, "tour-diagram");
+  visual.append(el("p", "Actual simulation · Synthetic payments", "tour-kicker"));
+  if (!tourRun) {
+    visual.append(tourBox("Sample store with known bugs", "Faultline will explore bounded payment sequences, check payment rules and compare the same failure against a safeguarded sample store."));
+    const button = tourButton(tourRunning ? "Running experiment…" : "Run experiment", runTourExperiment, true);
+    button.disabled = tourRunning;
+    visual.append(button);
+    if (tourRunning) visual.append(el("p", "Waiting for the simulation engine to return its actual report.", "pending-message"));
+    if (tourError) visual.append(el("p", tourError, "fact"));
+    return visual;
+  }
+  const run = tourRun;
+  const figures = el("div", undefined, "tour-figures");
+  for (const [label, value] of [["Sequences explored", run.summary.paths], ["Unique states", run.summary.states], ["Confirmed findings", run.findings.length]]) {
+    const figure = el("div"); figure.append(el("span", label), el("strong", String(value))); figures.append(figure);
+  }
+  visual.append(figures);
+  if (run.findings.length) {
+    const finding = run.findings[0];
+    const outcome = finding.minimized.invariants.find(row => row.id === finding.invariant);
+    const [title, description] = impact(outcome);
+    const result = tourBox(title, description, "tour-failure");
+    if (typeof outcome.expected === "number" && typeof outcome.observed === "number") {
+      const comparison = el("div", undefined, "tour-compare");
+      for (const [label, value, isActual] of [["Expected", outcome.expected, false], ["Actual", outcome.observed, true]]) {
+        const column = el("div"); column.append(el("span", label), el("strong", String(value), isActual && outcome.expected !== outcome.observed ? "fact" : "")); comparison.append(column);
+      }
+      result.append(comparison);
+    }
+    result.append(el("p", outcomeText(outcome)), el("p", suggestedFixes[outcome.id] ?? "Review the recorded payment and order state before changing the integration.", "hint"));
+    visual.append(result);
+    const sequence = el("ol", undefined, "tour-replay");
+    for (const action of finding.minimized.actions) sequence.append(el("li", actionLabels[action] ?? human(action)));
+    visual.append(el("p", "Shortest reproduced sequence", "tour-kicker"), sequence, detailSection("Full failure timeline and technical evidence", chronologicalTimeline(finding.minimized, outcome), schedules(finding), disclose("Invariant records", finding.minimized.invariants)));
+  } else visual.append(tourBox("No failure observed", "The engine found no confirmed failure in this run's limits. Other sequences may reveal issues."));
+  visual.append(tourButton("Run experiment again", runTourExperiment));
+  return visual;
+}
+
+async function runTourExperiment() {
+  if (tourRunning) return;
+  tourRunning = true; tourRun = null; tourError = "";
+  const request = ++selection;
+  byId("demo").disabled = true;
+  renderTour();
+  try {
+    const run = await fetchDemo();
+    tourRun = run;
+    if (request === selection) showRun(run);
+    if (!publicDemo) await showHistory();
+  } catch (error) { tourError = error.message; }
+  finally {
+    tourRunning = false;
+    byId("demo").disabled = false;
+    if (!tour.hidden && tourStep === 3) renderTour();
+  }
+}
+
+function modesDiagram() {
+  const visual = el("div", undefined, "tour-diagram tour-modes");
+  const modes = [
+    ["Simulation", "Run a sample-store experiment with synthetic payments.", "No credentials required · Recommended first test"],
+    ["Stripe sandbox", "Verify supported scenarios using genuine Stripe test records.", "Requires a local setup and Stripe test credentials · Opt-in only"],
+    ["Connect your application", "Test a compatible, authorized local application.", "Requires an isolated test instance and configured adapter"]
+  ];
+  for (const [title, description, requirement] of modes) {
+    const box = tourBox(title, description); box.append(el("small", requirement, "hint")); visual.append(box);
+  }
+  if (publicDemo) visual.append(el("p", "The hosted demo supports simulation and displays historical Stripe evidence. The other modes require the local tool.", "hint"));
+  return visual;
+}
+function startDiagram() {
+  const visual = el("div", undefined, "tour-diagram");
+  const actions = [
+    ["Explore the interactive demo", tourRun ? "Inspect the real experiment and its full report." : "Run a real sample experiment and view the report.", () => {
+      if (tourRun || tourRunning) finishTour("results");
+      else { finishTour("overview"); byId("demo").click(); }
+    }],
+    ["Connect my application", publicDemo ? "Open the local installation and connection guide." : "Open the local connection walkthrough.", () => {
+      if (publicDemo) { finishTour("overview"); location.href = "https://github.com/DrudanTX/faultline#connect-an-application"; }
+      else finishTour("connection");
+    }],
+    ["Open the full dashboard", "Explore the recorded evidence, scenarios and test configuration.", () => finishTour("overview")]
+  ];
+  for (const [title, description, action] of actions) {
+    const row = tourButton("", action);
+    row.classList.add("tour-action-row");
+    row.setAttribute("aria-label", title);
+    const copy = el("span"); copy.append(el("strong", title), el("small", description));
+    row.append(copy, el("span", "→", "tour-action-arrow"));
+    visual.append(row);
+  }
+  return visual;
+}
+function renderTour(focusId) {
+  const copy = el("div", undefined, "tour-copy");
+  const heading = el("h1", tourTitles[tourStep]); heading.tabIndex = -1; heading.id = "tour-heading";
+  copy.append(heading, el("p", tourDescriptions[tourStep], "lead"));
+  if (tourStep === 0) copy.append(el("p", "A customer's payment passes through the store and the payment processor. Each side records its own part of the purchase."));
+  if (tourStep === 1) copy.append(el("p", "The processor can work correctly while a store's retry logic causes an extra charge."));
+  if (tourStep === 2) copy.append(el("p", "Faultline tests a business's payment integration and handling of interruptions."));
+  if (tourStep === 3) copy.append(el("p", "No Stripe credentials needed. Results come from the actual simulation engine."));
+  const visuals = [purchaseDiagram, purchaseExperiment, solutionDiagram, experimentDiagram, modesDiagram, startDiagram];
+  tourContent.dataset.step = String(tourStep + 1);
+  tourContent.replaceChildren(copy, visuals[tourStep]());
+  byId("tour-step-count").textContent = "Step " + (tourStep + 1) + " of 6";
+  byId("tour-progress").value = tourStep + 1;
+  byId("tour-back").disabled = tourStep === 0;
+  byId("tour-next").textContent = tourStep === 5 ? "Finish" : "Continue";
+  byId("tour-announcement").textContent = tourStep === 1 ? purchaseEvents[purchaseStep][0] : tourStep === 3 && tourRun ? "Experiment complete. " + tourRun.findings.length + " confirmed findings." : tourTitles[tourStep];
+  if (focusId) byId(focusId)?.focus({preventScroll: true});
+}
+function goTour(direction) {
+  if (tourStep + direction < 0) return;
+  if (tourStep + direction >= tourTitles.length) { finishTour("overview"); return; }
+  tourStep += direction; renderTour("tour-heading"); window.scrollTo(0, 0);
+}
+function finishTour(destination = "overview") {
+  try { localStorage.setItem(tourPreference, "yes"); } catch {}
+  tour.hidden = true;
+  byId("dashboard-shell").hidden = false;
+  showView(destination);
+  const section = byId(destination) ?? byId("overview");
+  section.tabIndex = -1;
+  section.focus({preventScroll: true});
+}
+function startTour() {
+  tourStep = 0; purchaseStep = 0; normalStage = 0;
+  tour.hidden = false; byId("dashboard-shell").hidden = true;
+  renderTour("tour-heading"); window.scrollTo(0, 0);
+}
+byId("tour-back").addEventListener("click", () => goTour(-1));
+byId("tour-next").addEventListener("click", () => goTour(1));
+byId("tour-skip").addEventListener("click", () => finishTour());
+byId("restart-tour").addEventListener("click", startTour);
+document.querySelector(".skip-link").addEventListener("click", event => {
+  if (!tour.hidden) { event.preventDefault(); finishTour(); }
+});
+document.addEventListener("keydown", event => {
+  if (tour.hidden || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key === "Enter" && event.target.id === "tour-heading") { event.preventDefault(); goTour(1); }
+  if (event.key === "Escape") { event.preventDefault(); finishTour(); }
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); goTour(event.key === "ArrowLeft" ? -1 : 1); }
+});
+let tourCompleted = false;
+try { tourCompleted = localStorage.getItem(tourPreference) === "yes"; } catch {}
+if (!tourCompleted) startTour();

@@ -1,90 +1,232 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Faultline · Payment reliability console</title>
-  <link rel="stylesheet" href="/assets/console.css">
-  <script src="/assets/console.js" defer></script>
-</head>
-<body>
-  <a class="skip-link" href="#main">Skip to dashboard</a>
-  <header>
-    <a class="wordmark" href="/" aria-label="Faultline home"><span class="mark" aria-hidden="true"></span>Faultline</a>
-    <span class="subtitle">Payment reliability console</span>
-    <span class="mode"><i aria-hidden="true"></i> Local simulation</span>
-  </header>
-  <main id="main">
-    <section class="intro" aria-labelledby="intro-title">
-      <h1 id="intro-title">Find payment bugs before customers do</h1>
-      <p>A payment can succeed even when an online store loses the confirmation. If the store retries or receives the same notification twice, a customer could be charged twice or receive two shipments.</p>
-      <p>Faultline recreates payment interruptions, checks what the store actually recorded, and finds the shortest sequence that still causes a problem.</p>
-      <div class="workflow-grid">
-        <section class="workflow">
-          <h2>Try a Demo</h2>
-          <p>See a real automated test of two sample stores. Faultline finds a problem, explains it, and compares a store with payment safeguards.</p>
-          <button id="demo" type="button" class="primary">Try a Demo</button>
-          <small>No account or Stripe credentials required.</small>
-        </section>
-        <section class="workflow">
-          <h2>Connect Your Application</h2>
-          <p>Test your own disposable local application through its payment notification endpoint and optional application-state checks.</p>
-          <button id="connect" type="button" class="secondary" aria-controls="integration">Connect Your Application</button>
-          <small>Requires a local test instance and developer setup.</small>
-        </section>
-      </div>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-      <p class="mode-note"><strong>Local simulation.</strong> Dashboard discovery uses synthetic payments. Stripe sandbox verification uses actual Stripe test records through a separate, opt-in command-line workflow.</p>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Faultline · Payment reliability console</title>
+    <link rel="stylesheet" href="/assets/console.css?v=onboarding-final">
+    <script src="/assets/console.js?v=onboarding-final" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to dashboard</a>
+    <section id="onboarding" class="onboarding" aria-label="Faultline introduction" hidden>
+      <header class="tour-header">
+        <a class="wordmark" href="/" aria-label="Faultline home"><span class="mark" aria-hidden="true"></span>Faultline</a>
+        <div class="tour-progress" aria-label="Onboarding progress"><span id="tour-step-count">Step 1 of 6</span><progress id="tour-progress" value="1" max="6" aria-label="Onboarding progress"></progress></div>
+        <button type="button" id="tour-skip">Skip introduction</button>
+      </header>
+      <div id="tour-content" class="tour-content"></div>
+      <p id="tour-announcement" class="sr-only" role="status" aria-live="polite"></p>
+      <footer class="tour-footer">
+        <button type="button" id="tour-back">Back</button>
+        <span class="hint">Use the arrow keys to navigate</span>
+        <button type="button" id="tour-next" class="primary">Continue</button>
+      </footer>
     </section>
-    <div class="layout">
-      <aside aria-label="Test setup and history">
-        <section class="panel">
-          <h2>Customize a test</h2>
-          <form id="explore">
-            <label>Sample store <select name="target"><option value="vulnerable" title="Vulnerable merchant fixture">Store with known bugs</option><option value="resilient" title="Resilient merchant fixture">Store with safeguards</option></select></label>
-            <details class="advanced">
-              <summary>Advanced settings</summary>
-              <label title="Exploration algorithm">Search method <select name="algorithm"><option value="random">Seeded random exploration</option><option value="bfs">Breadth-first exploration</option></select></label>
-              <p class="hint">Random search repeats choices from a seed. Breadth-first search tries shorter sequences first.</p>
-              <div class="pair"><label title="Random seed">Seed <input name="seed" type="number" value="42" min="0" max="4294967295" required></label>
-              <label title="Maximum sequence depth">Max steps <input name="depth" type="number" value="8" min="1" max="30" required></label></div>
-              <div class="pair"><label title="Path budget">Max sequences <input name="paths" type="number" value="500" min="1" max="3000" required></label>
-              <label title="Fault budget">Max faults <input name="faults" type="number" value="3" min="0" max="30" required></label></div>
-              <label class="checkbox"><input type="checkbox" name="duplicatesOnly"> Duplicate delivery only</label>
-            </details>
-            <button type="submit">Run custom test</button>
-          </form>
-        </section>
-        <section class="panel">
-          <h2>Saved runs</h2>
-          <div id="history" class="history" aria-live="polite"><p>Loading saved tests…</p></div>
-        </section>
-        <section class="panel">
-          <h2>What can go wrong?</h2>
-          <p class="hint">Explore the built-in test scenarios.</p>
-          <div id="scenarios"><p>Loading scenarios…</p></div>
-        </section>
+    <div class="app-shell" id="dashboard-shell">
+      <aside class="rail"><a class="wordmark" href="/" aria-label="Faultline home"><span class="mark" aria-hidden="true"></span>Faultline</a>
+        <p class="rail-caption">Reliability workbench</p>
+        <nav aria-label="Main navigation"><button type="button" data-view="overview">Overview</button><button type="button" data-view="experiments">Experiments</button><button type="button" data-view="results">Results</button><button type="button" data-view="connection">Connected app</button><button type="button" data-view="scenarios">Scenario library</button>
+        </nav>
+        <div class="rail-bottom"><span class="mode"><i aria-hidden="true"></i>Local simulation</span>
+        </div>
       </aside>
-      <section class="workspace" aria-label="Connection and test results">
-        <details class="panel" id="integration">
-          <summary>Connect Your Application</summary>
-          <p>Follow these steps in a terminal. Faultline supports an authorized, disposable local test instance using synthetic payments.</p>
-          <ol class="guide">
-            <li><h3>Prepare a local test instance</h3><p>Start your app on an explicit loopback address with a disposable database and test-only credentials. It needs a health route and a signed Stripe-style payment notification route.</p></li>
-            <li><h3>Initialize the connection</h3><p>In your application directory, install Faultline in the local Python environment, then run the setup wizard. Confirm the local address, payment mode, webhook route and authorization.</p><details><summary>Install Faultline if needed</summary><p>Use Python 3.12 in your application's virtual environment. Replace the example path with the location of your Faultline source directory.</p><div class="command"><code>python -m pip install -e '/path/to/faultline[console]'</code><button type="button" class="copy" data-copy="python -m pip install -e '/path/to/faultline[console]'" aria-label="Copy installation command">Copy</button></div></details><div class="command"><code>faultline init</code><button type="button" class="copy" data-copy="faultline init" aria-label="Copy setup command">Copy</button></div></li>
-            <li><h3>Configure the private test secret</h3><p>Set <code>FAULTLINE_TEST_WEBHOOK_SECRET</code> in your local terminal to match your app's isolated test signing secret. Keep the value out of the dashboard and reports.</p><details><summary>Developer requirements and optional inspection</summary><p>The health route must return HTTP 200 and <code>X-Faultline-Test-Mode: isolated</code>. Basic mode tests whether notifications are accepted. Full simulation mode also needs <code>create_order</code> and <code>start_payment</code> hooks. Optional read-only hooks verify records and fulfillment. The bundled <code>examples/fastapi_integration/reference_hooks.py</code> shows how to implement them.</p><p>Automated connected discovery also needs a scoped reset, reset verification, a declared operation list and the <code>X-Faultline-Discovery: scoped-reset</code> health marker.</p></details></li>
-            <li><h3>Start the connected dashboard</h3><p>Run this command from your app directory. If the current dashboard already uses port 8765, stop its server first.</p><div class="command"><code>faultline dashboard --project .</code><button type="button" class="copy" data-copy="faultline dashboard --project ." aria-label="Copy dashboard command">Copy</button></div></li>
-            <li><h3>Check and test the connection</h3><p>Check that the local app responds and that your test setup is ready. Then run the supported simulation checks or authorize automatic discovery of operation combinations. Discovery uses synthetic orders and verified scoped reset. Stripe sandbox replay remains a separate command.</p><div class="toolbar"><button type="button" id="connection-check">Check Connection</button><button type="button" id="integration-run" class="primary" disabled>Run Tests</button><button type="button" id="integration-discover" class="secondary" disabled>Run Discovery</button></div></li>
-          </ol>
+      <div class="app-content">
+        <header class="topbar"><span id="breadcrumb">Overview</span><button type="button" id="restart-tour" class="quiet-button">Introduction</button><span class="topbar-context">Local simulation · Test environment</span>
+        </header>
+        <main id="main">
+          <p id="status" class="status global-status" role="status" aria-live="polite"></p>
           <p id="copy-status" class="status" role="status"></p>
-          <div id="integration-result" aria-live="polite"><p class="empty-note">Connection has not been checked yet. Start your local application and use Check Connection.</p></div>
-          <details class="technical"><summary>Practice with the independent demo store</summary><p>The separate FastAPI demo store includes a catalog, cart, checkout and persistent orders. In its project directory, use its documented setup, then run this simulation-only example.</p><div class="command"><code>python run_discovery.py</code><button type="button" class="copy" data-copy="python run_discovery.py" aria-label="Copy demo store discovery command">Copy</button></div><p>Recorded sandbox example (December 17, 2026): one $49.99 test payment, the same payment returned on checkout retry, and one recorded fulfillment after two deliveries. The genuine Stripe event was retrieved and locally re-signed. The result applies to that tested store and sequence.</p><p class="hint">This is a previously recorded result, not a live connection status. See <code>faultline-demo-store/evidence/sandbox-provider.json</code> in the local project.</p></details>
-        </details>
-        <section class="panel empty-state" id="summary" aria-labelledby="results-title"><h2 id="results-title">Your test results will appear here</h2><p>Start with Try a Demo. Faultline will show the issue it discovers, what should have happened, and which steps led to the problem.</p><p class="hint">Saved tests will appear in the sidebar after a run.</p></section>
-        <section class="panel" id="finding" hidden></section>
-      </section>
+          <section data-screen="overview" class="screen" id="overview">
+            <div class="hero">
+              <div class="hero-copy">
+
+                <h1>Find payment bugs before customers do</h1>
+                <p class="lead">Faultline recreates payment interruptions, discovers incorrect charges and fulfillment, and finds the shortest sequence that reproduces a failure.</p>
+                <div class="toolbar"><button id="demo" type="button" class="primary">Try a Demo <span aria-hidden="true">→</span></button><button id="connect" type="button" class="secondary">Connect Your Application</button>
+                </div>
+                <p class="hint">The demo uses synthetic payments. No Stripe credentials required.</p>
+              </div>
+              <div class="hero-example">
+                <div class="example-header"><strong>When a notification arrives twice</strong><span class="hint">Illustrative scenario</span>
+                </div>
+                <div class="example-flow">
+                  <div class="example-step"><span class="step-dot">1</span>
+                    <div><strong>Payment succeeds</strong><small>Customer pays once</small>
+                    </div>
+
+                  </div>
+                  <div class="example-step fault-step"><span class="step-dot">2</span>
+                    <div><strong>Confirmation repeats</strong><small>Same payment notification</small>
+                    </div>
+
+                  </div>
+                  <div class="example-step"><span class="step-dot">3</span>
+                    <div><strong>Store processes it again</strong><small>Order could ship twice</small>
+                    </div>
+                  </div>
+                </div>
+                <div class="example-outcomes">
+                  <div><small>Expected shipments</small><strong>1</strong>
+                  </div>
+                  <div><small>Actual shipments</small><strong class="fact">2</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="overview-context">
+              <div><strong>Local simulation only.</strong> Connected discovery uses synthetic payments. Genuine Stripe sandbox verification is a separate, opt-in CLI workflow.
+              </div>
+            </div>
+            <div class="section-heading">
+              <h2>Recent activity</h2>
+              <button data-view="experiments">Configure a test →</button>
+            </div>
+            <div id="overview-metrics" class="metrics">
+            </div>
+            <section class="panel">
+              <h2>Saved runs</h2>
+              <div id="history" class="history" aria-live="polite">
+                <p>Loading saved tests…</p>
+              </div>
+            </section>
+          </section>
+          <section data-screen="experiments" class="screen" id="experiments">
+            <div class="page-heading">
+              <h1>Configure an experiment</h1>
+              <p>Choose a sample store and let Faultline explore possible payment interruptions within safe limits.</p>
+            </div>
+            <div class="settings-grid">
+              <section class="panel">
+                <h2>Test configuration</h2>
+                <form id="explore">
+                  <label>Sample store <select name="target"><option value="vulnerable" title="Vulnerable merchant fixture">Store with known bugs</option><option value="resilient" title="Resilient merchant fixture">Store with safeguards</option></select></label>
+                  <details class="advanced">
+                    <summary>Advanced settings</summary>
+                    <label title="Exploration algorithm">Search method <select name="algorithm"><option value="random">Seeded random exploration</option><option value="bfs">Breadth-first exploration</option></select></label>
+                    <p class="hint">Random search repeats choices from a seed. Breadth-first search tries shorter sequences first.</p>
+                    <div class="pair"><label title="Random seed">Seed <input name="seed" type="number" value="42" min="0" max="4294967295" required></label>
+                      <label title="Maximum sequence depth">Max steps <input name="depth" type="number" value="8" min="1" max="30" required></label>
+                    </div>
+                    <div class="pair"><label title="Path budget">Max sequences <input name="paths" type="number" value="500" min="1" max="3000" required></label>
+                      <label title="Fault budget">Max faults <input name="faults" type="number" value="3" min="0" max="30" required></label>
+                    </div>
+                    <label class="checkbox"><input type="checkbox" name="duplicatesOnly"> Duplicate delivery only</label>
+                  </details>
+                  <button type="submit">Run custom test</button>
+                </form>
+              </section>
+              <section class="panel">
+                <h2>How exploration works</h2>
+                <ol class="guide">
+                  <li>
+                    <h3>Choose a store</h3>
+                    <p>The sample with known bugs demonstrates discovery. The safeguarded store lets you test the same protections.</p>
+                  </li>
+                  <li>
+                    <h3>Search operation sequences</h3>
+                    <p>Faultline combines payment actions and interruptions and checks the resulting records.</p>
+                  </li>
+                  <li>
+                    <h3>Reduce each failure</h3>
+                    <p>Unnecessary steps are removed while the issue remains reproducible.</p>
+                  </li>
+                </ol>
+                <button data-view="scenarios">Explore the scenario library →</button>
+              </section>
+            </div>
+          </section>
+          <section data-screen="results" class="screen" id="results">
+            <div class="page-heading">
+              <h1>Experiment results</h1>
+              <p>Inspect observed outcomes, confirmed failures, and the evidence behind them.</p>
+            </div>
+            <div class="results-grid">
+              <section class="panel empty-state" id="summary" aria-labelledby="results-title">
+                <h2 id="results-title">Your test results will appear here</h2>
+                <p>Start with Try a Demo. Faultline will show the issue it discovers, what should have happened, and which steps led to the problem.</p>
+                <p class="hint">Saved tests will appear in Recent activity on the Overview page.</p>
+              </section>
+              <section class="panel" id="finding" hidden>
+              </section>
+            </div>
+          </section>
+          <section data-screen="connection" class="screen" id="connection">
+            <div class="page-heading">
+              <h1>Connect your application</h1>
+              <p>Run authorized reliability checks against an isolated local test instance.</p>
+            </div>
+            <section class="panel connection-actions">
+              <h2>Connection &amp; tests</h2>
+              <div class="toolbar"><button type="button" id="connection-check">Check Connection</button><button type="button" id="integration-run" class="primary" disabled>Run Tests</button><button type="button" id="integration-discover" class="secondary" disabled>Run Discovery</button>
+              </div>
+              <div id="integration-result" aria-live="polite">
+                <p class="empty-note">Connection has not been checked yet. Start your local application and use Check Connection.</p>
+              </div>
+            </section>
+            <details class="panel" id="integration" open>
+              <summary>Setup walkthrough</summary>
+              <p>Follow these steps in a terminal. Faultline supports an authorized, disposable local test instance using synthetic payments.</p>
+              <ol class="guide">
+                <li>
+                  <h3>Prepare a local test instance</h3>
+                  <p>Start your app on an explicit loopback address with a disposable database and test-only credentials. It needs a health route and a signed Stripe-style payment notification route.</p>
+                </li>
+                <li>
+                  <h3>Initialize the connection</h3>
+                  <p>In your application directory, install Faultline in the local Python environment, then run the setup wizard. Confirm the local address, payment mode, webhook route and authorization.</p>
+                  <details>
+                    <summary>Install Faultline if needed</summary>
+                    <p>Use Python 3.12 in your application's virtual environment. Replace the example path with the location of your Faultline source directory.</p>
+                    <div class="command"><code>python -m pip install -e '/path/to/faultline[console]'</code><button type="button" class="copy" data-copy="python -m pip install -e '/path/to/faultline[console]'" aria-label="Copy installation command">Copy</button>
+                    </div>
+                  </details>
+                  <div class="command"><code>faultline init</code><button type="button" class="copy" data-copy="faultline init" aria-label="Copy setup command">Copy</button>
+                  </div>
+                </li>
+                <li>
+                  <h3>Configure the private test secret</h3>
+                  <p>Set <code>FAULTLINE_TEST_WEBHOOK_SECRET</code> in your local terminal to match your app's isolated test signing secret. Keep the value out of the dashboard and reports.</p>
+                  <details>
+                    <summary>Developer requirements and optional inspection</summary>
+                    <p>The health route must return HTTP 200 and <code>X-Faultline-Test-Mode: isolated</code>. Basic mode tests whether notifications are accepted. Full simulation mode also needs <code>create_order</code> and <code>start_payment</code> hooks. Optional read-only hooks verify records and fulfillment. The bundled <code>examples/fastapi_integration/reference_hooks.py</code> shows how to implement them.</p>
+                    <p>Automated connected discovery also needs a scoped reset, reset verification, a declared operation list and the <code>X-Faultline-Discovery: scoped-reset</code> health marker.</p>
+                  </details>
+                </li>
+                <li>
+                  <h3>Start the connected dashboard</h3>
+                  <p>Run this command from your app directory. If the current dashboard already uses port 8765, stop its server first.</p>
+                  <div class="command"><code>faultline dashboard --project .</code><button type="button" class="copy" data-copy="faultline dashboard --project ." aria-label="Copy dashboard command">Copy</button>
+                  </div>
+                </li>
+                <li>
+                  <h3>Check and test the connection</h3>
+                  <p>Check that the local app responds and that your test setup is ready. Then run the supported simulation checks or authorize automatic discovery of operation combinations. Discovery uses synthetic orders and verified scoped reset. Stripe sandbox replay remains a separate command.</p>
+                </li>
+              </ol>
+              <details class="technical">
+                <summary>Practice with the independent demo store</summary>
+                <p>The separate FastAPI demo store includes a catalog, cart, checkout and persistent orders. In its project directory, use its documented setup, then run this simulation-only example.</p>
+                <div class="command"><code>python run_discovery.py</code><button type="button" class="copy" data-copy="python run_discovery.py" aria-label="Copy demo store discovery command">Copy</button>
+                </div>
+                <p>Recorded sandbox example (December 17, 2026): one $49.99 test payment, the same payment returned on checkout retry, and one recorded fulfillment after two deliveries. The genuine Stripe event was retrieved and locally re-signed. The result applies to that tested store and sequence.</p>
+                <p class="hint">This is a previously recorded result, not a live connection status. See <code>faultline-demo-store/evidence/sandbox-provider.json</code> in the local project.</p>
+              </details>
+            </details>
+          </section>
+          <section data-screen="scenarios" class="screen" id="scenarios">
+            <div class="page-heading">
+              <h1>Scenario library</h1>
+              <p>Understand the payment interruptions Faultline can recreate, their business impact, and the checks it performs.</p>
+            </div>
+            <div id="scenario-list" class="scenario-grid">
+              <p>Loading scenarios…</p>
+            </div>
+          </section>
+        </main>
+        <footer>Independent project <span>·</span> <a href="/openapi.json">Technical API reference</a>
+        </footer>
+      </div>
     </div>
-  </main>
-  <footer>Independent project <span>·</span> <a href="/openapi.json">Technical API reference</a></footer>
-</body>
+  </body>
 </html>
