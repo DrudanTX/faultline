@@ -6,6 +6,7 @@ import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 from .artifacts import Store, record, redact, regression, render, report
@@ -205,13 +206,23 @@ def dispatch(args: argparse.Namespace, store: Store) -> int:
     elif command == "scenarios":
         json_out(list(SCENARIOS) if args.operation == "list" else SCENARIOS[args.id])
     elif command == "run":
+        start = monotonic()
         if args.scenario in SCENARIOS:
             case = replay(SCENARIOS[args.scenario], args.merchant or "vulnerable")
         else:
             case = load_scenario(Path(args.scenario), args.merchant)
         violations = [row for row in case.results() if row.status == "fail"]
+        elapsed = monotonic() - start
         result = Search(
-            paths=1, states=1, reason="scenario_complete", findings=[(case, row) for row in violations]
+            paths=1,
+            states=1,
+            replayed_actions=len(case.actions),
+            failing_paths=int(bool(violations)),
+            seconds=elapsed,
+            first_failure_path=1 if violations else None,
+            first_failure_seconds=elapsed if violations else None,
+            reason="scenario_complete",
+            findings=[(case, row) for row in violations],
         )
         run = report(result, Budget(paths=1), case.target, "scenario", 42)
         run["execution"] = record(case)
@@ -269,6 +280,8 @@ def dispatch(args: argparse.Namespace, store: Store) -> int:
             schedule = finding.get("minimized")
             if not isinstance(schedule, dict):
                 raise ValueError("Expected a minimized execution")
+            if schedule.get("target") not in TARGETS:
+                raise ValueError("Invalid portable merchant target")
             actions = schedule.get("actions")
             if (
                 not isinstance(actions, list)

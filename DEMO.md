@@ -14,7 +14,8 @@ It does not supply the engine with the failing sequence. The recorded run
 observed two fulfillments and removed one operation. The generated regression
 then checked the actual event-side-effect count on both fixtures.
 
-Open [127.0.0.1:8765](http://127.0.0.1:8765) and click **Try a Demo**. The results
+Open [127.0.0.1:8765](http://127.0.0.1:8765), choose **Skip introduction** if
+the walkthrough appears, and click **Run Discovery Demo**. The results
 show both merchants. Read the chronological timeline. Open **Technical evidence → Causal execution graph** and select **Same event delivered again** to inspect the causal path. Open **Run details and exports** for JSON
 or HTML.
 
@@ -22,7 +23,7 @@ or HTML.
 
 - **0:00–0:20 — Start the demo.** “A customer can pay once and receive two
   shipments. Faultline searches payment schedules and checks what the
-  provider and merchant actually recorded.” Click **Try a Demo**.
+  provider and merchant actually recorded.” Click **Run Discovery Demo**.
 - **0:20–0:50 — Read the result.** “The provider captured once. The vulnerable
   merchant fulfilled twice. Both deliveries used the same event ID. Removing
   an inspection step left a four-operation reproduction.” Open the timeline and minimization panel.
@@ -32,8 +33,8 @@ or HTML.
 - **1:10–1:30 — Close with independent evidence.** “In Stripe's sandbox, the
   lost-response retry produced two captures on the vulnerable merchant and one
   with stable keys. Pay for Rails passed its tested delivery scenario. The
-  independent FastAPI store also passed 24 BFS discovery paths and 24 seeded
-  random paths. These bounded runs discovered no previously unknown external defect.”
+  independent FastAPI store showed no failures across 24 breadth-first and
+  24 seeded random paths. Twelve checks were unsupported in each run. These bounded runs discovered no previously unknown external defect.”
 
 ## Five-minute walkthrough
 

@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Faultline · Payment reliability console</title>
-    <link rel="stylesheet" href="/assets/console.css?v=onboarding-final">
-    <script src="/assets/console.js?v=onboarding-final" defer></script>
+    <link rel="stylesheet" href="/assets/console.css?v=payment-trace-1">
+    <script src="/assets/console.js?v=payment-trace-1" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to dashboard</a>
@@ -26,58 +26,26 @@
     <div class="app-shell" id="dashboard-shell">
       <aside class="rail"><a class="wordmark" href="/" aria-label="Faultline home"><span class="mark" aria-hidden="true"></span>Faultline</a>
         <p class="rail-caption">Reliability workbench</p>
-        <nav aria-label="Main navigation"><button type="button" data-view="overview">Overview</button><button type="button" data-view="experiments">Experiments</button><button type="button" data-view="results">Results</button><button type="button" data-view="connection">Connected app</button><button type="button" data-view="scenarios">Scenario library</button>
+        <nav aria-label="Main navigation"><button type="button" data-view="overview">Overview</button><button type="button" data-view="experiments">Experiments</button><button type="button" data-view="results">Results</button><button type="button" data-view="connection">Connected app</button><button type="button" data-view="evidence">Stripe evidence</button><button type="button" data-view="scenarios">Scenario library</button>
         </nav>
         <div class="rail-bottom"><span class="mode"><i aria-hidden="true"></i>Local simulation</span>
         </div>
       </aside>
       <div class="app-content">
-        <header class="topbar"><span id="breadcrumb">Overview</span><button type="button" id="restart-tour" class="quiet-button">Introduction</button><span class="topbar-context">Local simulation · Test environment</span>
+        <header class="topbar"><span id="breadcrumb">Overview</span><button type="button" id="restart-tour" class="quiet-button">Help · Walkthrough</button><span class="topbar-context">Local simulation · Test environment</span>
         </header>
         <main id="main">
           <p id="status" class="status global-status" role="status" aria-live="polite"></p>
           <p id="copy-status" class="status" role="status"></p>
           <section data-screen="overview" class="screen" id="overview">
-            <div class="hero">
-              <div class="hero-copy">
-
-                <h1>Find payment bugs before customers do</h1>
-                <p class="lead">Faultline recreates payment interruptions, discovers incorrect charges and fulfillment, and finds the shortest sequence that reproduces a failure.</p>
-                <div class="toolbar"><button id="demo" type="button" class="primary">Try a Demo <span aria-hidden="true">→</span></button><button id="connect" type="button" class="secondary">Connect Your Application</button>
-                </div>
-                <p class="hint">The demo uses synthetic payments. No Stripe credentials required.</p>
-              </div>
-              <div class="hero-example">
-                <div class="example-header"><strong>When a notification arrives twice</strong><span class="hint">Illustrative scenario</span>
-                </div>
-                <div class="example-flow">
-                  <div class="example-step"><span class="step-dot">1</span>
-                    <div><strong>Payment succeeds</strong><small>Customer pays once</small>
-                    </div>
-
-                  </div>
-                  <div class="example-step fault-step"><span class="step-dot">2</span>
-                    <div><strong>Confirmation repeats</strong><small>Same payment notification</small>
-                    </div>
-
-                  </div>
-                  <div class="example-step"><span class="step-dot">3</span>
-                    <div><strong>Store processes it again</strong><small>Order could ship twice</small>
-                    </div>
-                  </div>
-                </div>
-                <div class="example-outcomes">
-                  <div><small>Expected shipments</small><strong>1</strong>
-                  </div>
-                  <div><small>Actual shipments</small><strong class="fact">2</strong>
-                  </div>
-                </div>
-              </div>
+            <div id="proof" aria-live="polite">Loading recorded Stripe sandbox results…</div>
+            <div class="discovery-start">
+              <div><h2>Could one payment ship twice?</h2>
+                <p>Run a separate simulation. Faultline tries different payment sequences, then removes unnecessary steps to isolate a shipping bug.</p>
+                <small>Local simulation. No credentials needed.</small></div>
+              <div class="start-actions"><button type="button" class="primary" id="demo">Run Discovery Demo</button><button id="connect" type="button" class="secondary">Connect Your Application</button></div>
             </div>
-            <div class="overview-context">
-              <div><strong>Local simulation only.</strong> Connected discovery uses synthetic payments. Genuine Stripe sandbox verification is a separate, opt-in CLI workflow.
-              </div>
-            </div>
+            <div id="field-notes"></div>
             <div class="section-heading">
               <h2>Recent activity</h2>
               <button data-view="experiments">Configure a test →</button>
@@ -86,6 +54,7 @@
             </div>
             <section class="panel">
               <h2>Saved runs</h2>
+              <p id="history-error" class="status-error" role="alert" hidden></p>
               <div id="history" class="history" aria-live="polite">
                 <p>Loading saved tests…</p>
               </div>
@@ -144,7 +113,7 @@
             <div class="results-grid">
               <section class="panel empty-state" id="summary" aria-labelledby="results-title">
                 <h2 id="results-title">Your test results will appear here</h2>
-                <p>Start with Try a Demo. Faultline will show the issue it discovers, what should have happened, and which steps led to the problem.</p>
+                <p>Start with Run Discovery Demo. Faultline will show the issue it discovers, what should have happened, and which steps led to the problem.</p>
                 <p class="hint">Saved tests will appear in Recent activity on the Overview page.</p>
               </section>
               <section class="panel" id="finding" hidden>
@@ -213,6 +182,19 @@
                 <p class="hint">This is a previously recorded result, not a live connection status. See <code>faultline-demo-store/evidence/sandbox-provider.json</code> in the local project.</p>
               </details>
             </details>
+          </section>
+          <section data-screen="evidence" class="screen" id="evidence">
+            <div class="page-heading">
+              <h1>Stripe verification</h1>
+              <p>Genuine historical sandbox payment records, independently checked by Faultline.</p>
+            </div>
+            <section class="panel verified-evidence" id="verified-stripe" aria-labelledby="verified-stripe-title">
+              <h2 id="verified-stripe-title">Verified Stripe sandbox results</h2>
+              <p>Recorded test payments from the sample stores. Opening this report makes no Stripe requests.</p>
+              <div id="verified-stripe-result" aria-live="polite">
+                <p>Loading previously verified results…</p>
+              </div>
+            </section>
           </section>
           <section data-screen="scenarios" class="screen" id="scenarios">
             <div class="page-heading">

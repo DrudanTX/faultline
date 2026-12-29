@@ -97,3 +97,32 @@ presentation script and technical walkthrough.
   findings, expected/actual observations and replay evidence. Completion is
   stored in the browser. The original palette and sandbox restrictions remain.
   Browser coverage exercises all six steps at 1280×800, 1440×900 and 1920×1080.
+
+### End-to-end review · December 28, 2026
+
+- Tested public commit `6b90970` from a fresh clone and exercised the hosted
+  demo in desktop and mobile Chrome. Skipping the introduction discarded a
+  direct evidence link. Restarting it could show an unrelated custom result.
+- Fixed navigation, stale results, saved-run errors, short sequence settings,
+  scenario statistics, first-failure state counts and malformed replay targets.
+  Updated the quickstart and captured the simulated comparison for the README.
+- With local fixes, Ruff, mypy, 71 Python tests, four Chrome workflows and
+  three separate store tests passed. One opt-in sandbox test was excluded.
+  The installed wheel reproduced the five-to-four-step demo. All three benchmark
+  methods completed nine samples at 500 paths each.
+- The isolated store reported 8 passed and 5 unsupported in simulation. Each
+  24-path discovery run and the replay reported 5 passed and 12 unsupported.
+  Discovery cleanup left zero orders, events or fulfillments. No Stripe calls.
+- Python lock, build dependency and npm audits reported no known vulnerabilities.
+  Compose configuration validated. Docker Desktop failed to start, leaving the
+  image build and scan unresolved. Existing evidence was unchanged.
+
+### Evidence-first dashboard
+
+The one-screen introduction uses an illustrative checkout receipt. The full
+walkthrough remains in Help. Both dashboards read the existing sanitized
+sandbox comparison and distinguish it from the duplicate-fulfillment simulation.
+Chrome checks covered 320, 390, 768, 1024 and 1360 pixel widths and simulated
+an unavailable evidence file. The simulation stayed usable without the file.
+Regression results: 71 Python tests passed, one opt-in sandbox test excluded.
+All four Chrome workflows passed with software rendering.

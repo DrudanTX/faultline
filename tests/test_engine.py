@@ -71,6 +71,7 @@ def test_breadth_first_budget_and_order():
     assert explore("vulnerable", Budget(depth=2, paths=100, faults=2)).findings == []
     result = explore("vulnerable", Budget(paths=100), stop_first=True)
     assert result.reason == "first_failure"
+    assert result.states == explore("vulnerable", Budget(paths=result.paths)).states
     assert len(result.findings[0][0].actions) == 3
     assert explore("resilient", Budget(paths=2)).paths == 2
     assert explore("resilient", Budget(states=2)).reason == "state_limit"

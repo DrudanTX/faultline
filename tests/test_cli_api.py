@@ -63,6 +63,28 @@ def test_api_persistence_validation_comparison_and_host_boundary(tmp_path, monke
     )
 
 
+@pytest.mark.parametrize(("merchant", "expected"), [("vulnerable", 1), ("resilient", 0)])
+def test_scenario_statistics_match_execution(tmp_path, monkeypatch, capsys, merchant, expected):
+    monkeypatch.setenv("FAULTLINE_DB", str(tmp_path / "runs.db"))
+    assert main(["run", "duplicate", "--merchant", merchant]) == expected
+    run = json.loads(capsys.readouterr().out)
+    summary = run["summary"]
+    assert summary["replayed_actions"] == len(run["execution"]["actions"]) == 4
+    assert summary["failing_paths"] == expected
+    assert summary["first_failure_path"] == (1 if expected else None)
+    assert summary["first_failure_seconds"] == (summary["seconds"] if expected else None)
+
+
+def test_portable_report_rejects_invalid_target(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("FAULTLINE_DB", str(tmp_path / "runs.db"))
+    path = tmp_path / "report.json"
+    case = {"actions": ["order"], "target": [], "amount": 100, "refund_amount": 50}
+    report = {"schema": 1, "provider": "local", "findings": [{"id": "example", "minimized": case}]}
+    path.write_text(json.dumps(report))
+    assert main(["reproduce", "example", "--from-report", str(path)]) == 2
+    assert "Configuration error" in capsys.readouterr().err
+
+
 def test_yaml_rejects_constructor_tags_and_accepts_strict_schema(tmp_path):
     path = tmp_path / "scenario.yml"
     path.write_text("!!python/object/apply:builtins.print [unexpected]")

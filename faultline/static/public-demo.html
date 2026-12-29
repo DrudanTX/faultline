@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Faultline · Public payment reliability demo</title>
-    <link rel="stylesheet" href="/assets/console.css?v=onboarding-final">
-    <script src="/assets/console.js?v=onboarding-final" defer></script>
+    <link rel="stylesheet" href="/assets/console.css?v=payment-trace-1">
+    <script src="/assets/console.js?v=payment-trace-1" defer></script>
   </head>
   <body data-mode="public-demo">
     <a class="skip-link" href="#main">Skip to dashboard</a>
@@ -32,58 +32,20 @@
         </div>
       </aside>
       <div class="app-content">
-        <header class="topbar"><span id="breadcrumb">Overview</span><button type="button" id="restart-tour" class="quiet-button">Introduction</button><span class="topbar-context">Public simulation · Test environment</span>
+        <header class="topbar"><span id="breadcrumb">Overview</span><button type="button" id="restart-tour" class="quiet-button">Help · Walkthrough</button><span class="topbar-context">Public simulation · Test environment</span>
         </header>
         <main id="main">
           <p id="status" class="status global-status" role="status" aria-live="polite"></p>
           <p id="copy-status" class="status" role="status"></p>
           <section data-screen="overview" class="screen" id="overview">
-            <div class="hero">
-              <div class="hero-copy">
-
-                <h1>Find payment bugs before customers do</h1>
-                <p class="lead">Faultline recreates payment interruptions, discovers incorrect charges and fulfillment, and finds the shortest sequence that reproduces a failure.</p>
-                <div class="toolbar"><button id="demo" type="button" class="primary">Try a Demo <span aria-hidden="true">→</span></button><a class="secondary action-link" href="https://github.com/DrudanTX/faultline#connect-an-application">Get Faultline locally ↗</a>
-                </div>
-                <p class="hint">The demo uses synthetic payments. No Stripe credentials required.</p>
-              </div>
-              <div class="hero-example">
-                <div class="example-header"><strong>When a notification arrives twice</strong><span class="hint">Illustrative scenario</span>
-                </div>
-                <div class="example-flow">
-                  <div class="example-step"><span class="step-dot">1</span>
-                    <div><strong>Payment succeeds</strong><small>Customer pays once</small>
-                    </div>
-
-                  </div>
-                  <div class="example-step fault-step"><span class="step-dot">2</span>
-                    <div><strong>Confirmation repeats</strong><small>Same payment notification</small>
-                    </div>
-
-                  </div>
-                  <div class="example-step"><span class="step-dot">3</span>
-                    <div><strong>Store processes it again</strong><small>Order could ship twice</small>
-                    </div>
-                  </div>
-                </div>
-                <div class="example-outcomes">
-                  <div><small>Expected shipments</small><strong>1</strong>
-                  </div>
-                  <div><small>Actual shipments</small><strong class="fact">2</strong>
-                  </div>
-                </div>
-              </div>
+            <div id="proof" aria-live="polite">Loading recorded Stripe sandbox results…</div>
+            <div class="discovery-start">
+              <div><h2>Could one payment ship twice?</h2>
+                <p>Run a separate simulation. Faultline tries different payment sequences, then removes unnecessary steps to isolate a shipping bug.</p>
+                <small><strong>Public simulation only.</strong> Connecting an app requires the local installation.</small></div>
+              <div class="start-actions"><button type="button" class="primary" id="demo">Run Discovery Demo</button><a class="action-link" href="https://github.com/DrudanTX/faultline#connect-an-application">Connect Your Application ↗</a></div>
             </div>
-            <div class="overview-context">
-              <div><strong>Public simulation only.</strong> The hosted site runs a fixed synthetic experiment and displays previously recorded Stripe sandbox evidence. It accepts no targets or credentials.
-              </div>
-            </div>
-            <div class="section-heading">
-              <h2>Recorded verification</h2>
-              <button data-view="evidence">View Stripe evidence →</button>
-            </div>
-            <div id="overview-metrics" class="metrics">
-            </div>
+            <div id="field-notes"></div>
           </section>
           <section data-screen="results" class="screen" id="results">
             <div class="page-heading">
@@ -93,7 +55,7 @@
             <div class="results-grid">
               <section class="panel empty-state" id="summary" aria-labelledby="results-title">
                 <h2 id="results-title">Your demo results will appear here</h2>
-                <p>Choose Try a Demo to inspect a discovered payment reliability issue and compare expected and actual outcomes.</p>
+                <p>Choose Run Discovery Demo to inspect a discovered payment reliability issue and compare expected and actual outcomes.</p>
               </section>
               <section class="panel" id="finding" hidden>
               </section>
@@ -106,7 +68,7 @@
             </div>
             <section class="panel verified-evidence" id="verified-stripe" aria-labelledby="verified-stripe-title">
               <h2 id="verified-stripe-title">Verified Stripe sandbox results</h2>
-              <p>Historical verification using genuine Stripe test payments. These results are separate from the live synthetic demo above.</p>
+              <p>Recorded test payments from the sample stores. Opening this report makes no Stripe requests.</p>
               <div id="verified-stripe-result" aria-live="polite">
                 <p>Loading previously verified results…</p>
               </div>

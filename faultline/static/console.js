@@ -108,7 +108,10 @@ function impact(outcome) {
 async function api(path, options) {
   let response;
   try { response = await fetch(path, options); }
-  catch { throw new Error("Could not reach Faultline. Check that the local dashboard server is running, then retry."); }
+  catch {
+    throw new Error(publicDemo ? "Could not reach the public demo. Check your connection and retry." :
+      "Could not reach Faultline. Check that the local dashboard server is running, then retry.");
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     const message = response.status === 409 ? "Another test is running. Wait for it to finish and try again." :
@@ -635,9 +638,31 @@ function showRun(run) {
   buttons[0].click();
 }
 
+function resultMessage(title, message, error = false) {
+  byId("finding").hidden = true;
+  const heading = el("h2", title);
+  heading.id = "results-title";
+  byId("summary").replaceChildren(heading, el("p", message, error ? "status-error" : "pending-message"));
+  setStatus(byId("status"), message, error);
+}
+
+let historyRequest = 0;
 async function showHistory(autoOpen = false) {
   const history = byId("history");
-  const rows = await api("/api/runs");
+  const warning = byId("history-error");
+  const requestId = ++historyRequest;
+  let rows;
+  try {
+    rows = await api("/api/runs");
+  } catch {
+    if (requestId !== historyRequest) return;
+    if (autoOpen) history.replaceChildren();
+    warning.textContent = "Could not refresh saved runs. Reload the page to retry.";
+    warning.hidden = false;
+    return;
+  }
+  if (requestId !== historyRequest) return;
+  warning.hidden = true;
   history.replaceChildren();
   const metrics = byId("overview-metrics");
   metrics.replaceChildren(...[["Recent saved runs", rows.length], ["Sequences in recent runs", rows.reduce((sum, row) => sum + row.summary.paths, 0)], ["Findings in recent runs", rows.reduce((sum, row) => sum + row.findings.length, 0)]].map(([label, value]) => {
@@ -654,12 +679,15 @@ async function showHistory(autoOpen = false) {
       if (event.isTrusted) showView("results");
       const request = ++selection;
       history.querySelectorAll("button").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
-      if (event.isTrusted || location.hash === "#results") setStatus(byId("status"), "Loading saved test…");
+      if (event.isTrusted || location.hash === "#results") resultMessage("Loading saved test…", "Retrieving saved evidence.");
       try {
         const data = await api("/api/runs/" + row.id);
         if (selection === request) { showRun(data); if (event.isTrusted || location.hash === "#results") setStatus(byId("status"), "Saved test loaded."); }
       } catch (error) {
-        setStatus(byId("status"), error.message, true);
+        if (selection === request) {
+          button.setAttribute("aria-pressed", "false");
+          resultMessage("Saved test could not load", error.message, true);
+        }
       }
     });
     history.append(button);
@@ -679,20 +707,20 @@ async function launch(path, payload, pending) {
   const buttons = [byId("demo"), byId("explore").querySelector("button")];
   buttons.forEach(button => { button.disabled = true; });
   showView("results");
-  byId("finding").hidden = true;
-  byId("summary").replaceChildren(el("h2", "Running experiment…"), el("p", pending, "pending-message"));
-  setStatus(status, pending);
+  resultMessage("Running experiment…", pending);
   byId("summary").setAttribute("aria-busy", "true");
   try {
     const run = path === "/api/demo" ? await fetchDemo() : await api(path, {
       method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(payload)
     });
-    if (selection === request) { showRun(run); focusSection(byId("summary")); }
-    await showHistory();
-    setStatus(status, run.comparison ? "Demo complete. Comparison saved." : "Run saved.");
+    if (selection === request) {
+      showRun(run);
+      focusSection(byId("summary"));
+      setStatus(status, run.comparison ? "Demo complete. Comparison saved." : "Run saved.");
+    }
+    void showHistory();
   } catch (error) {
-    setStatus(status, error.message, true);
-    byId("summary").replaceChildren(el("h2", "Experiment could not complete"), el("p", error.message), el("p", "Check local dashboard availability, then try again."));
+    if (selection === request) resultMessage("Experiment could not complete", error.message, true);
   } finally {
     byId("summary").removeAttribute("aria-busy");
     buttons.forEach(button => { button.disabled = false; });
@@ -704,17 +732,17 @@ if (publicDemo) {
     const button = byId("demo");
     button.disabled = true;
     showView("results");
-    byId("finding").hidden = true;
-    byId("summary").replaceChildren(el("h2", "Running sample simulation…"), el("p", "Exploring and comparing sample stores.", "pending-message"));
+    const request = ++selection;
+    resultMessage("Running sample simulation…", "Exploring and comparing sample stores.");
     byId("summary").setAttribute("aria-busy", "true");
-    setStatus(byId("status"), "Loading the bounded sample simulation and comparing both stores…");
     try {
-      showRun(await fetchDemo());
+      const run = await fetchDemo();
+      if (selection !== request) return;
+      showRun(run);
       setStatus(byId("status"), "Sample simulation complete. Comparison ready.");
       focusSection(byId("summary"));
     } catch (error) {
-      setStatus(byId("status"), "The public demo could not load. Try again in a moment.", true);
-      byId("summary").replaceChildren(el("h2", "Demo could not load"), el("p", "Return to Overview to retry."));
+      if (selection === request) resultMessage("Demo could not load", "Return to Overview and try again in a moment.", true);
     } finally {
       byId("summary").removeAttribute("aria-busy");
       button.disabled = false;
@@ -723,6 +751,16 @@ if (publicDemo) {
 } else {
 byId("demo").addEventListener("click", () =>
   launch("/api/demo", {}, "Trying payment interruptions, shortening a failing sequence, and comparing the two stores…"));
+
+const depthInput = byId("explore").elements.namedItem("depth");
+const faultInput = byId("explore").elements.namedItem("faults");
+function updateFaultLimit() {
+  if (!depthInput.validity.valid) return;
+  faultInput.max = depthInput.value;
+  if (faultInput.valueAsNumber > depthInput.valueAsNumber) faultInput.value = depthInput.value;
+}
+depthInput.addEventListener("change", updateFaultLimit);
+updateFaultLimit();
 
 byId("explore").addEventListener("submit", event => {
   event.preventDefault();
@@ -735,7 +773,7 @@ byId("explore").addEventListener("submit", event => {
   }, "Trying payment sequences within your selected limits…");
 });
 
-showHistory(true).catch(error => { byId("status").textContent = error.message; });
+void showHistory(true);
 
 }
 const integrationCheck = byId("connection-check");
@@ -1007,8 +1045,8 @@ api("/api/scenarios").then(scenarios => {
 }).catch(error => { setStatus(byId("scenario-list"), error.message, true); });
 
 
-if (publicDemo) {
-  api("/api/verified-sandbox").then(data => {
+{
+  api(publicDemo ? "/api/verified-sandbox" : "/assets/public-stripe-evidence.json").then(data => {
     const section = byId("verified-stripe-result");
     const retry = data.retry;
     const currency = retry.cases.vulnerable.provider_records[0].currency;
@@ -1050,21 +1088,44 @@ if (publicDemo) {
       el("p", "Faultline independently retrieved genuine PaymentIntent and Charge records and checked captured amounts and statuses. " + retry.authenticated_webhook_events + " authenticated Stripe webhook events were matched. The historical experiment used " + retry.stripe_requests + " Stripe API requests."),
       el("p", "The recorded sequence was " + retry.actions.join(" → ") + ". The public site creates no Stripe payments."),
       disclose("Sanitized recorded evidence (JSON)", data));
-    const overview = byId("overview-metrics");
-    for (const [label, value] of [["Genuine test captures", Object.values(retry.cases).reduce((sum, row) => sum + row.capture_count, 0)], ["Authenticated webhook events", retry.authenticated_webhook_events], ["Stripe API requests (historical)", retry.stripe_requests]]) {
-      const metric = el("div", undefined, "metric"); metric.append(el("strong", value), label); overview.append(metric);
+    if (retry.status !== "sandbox_verified" || retry.cases.vulnerable.capture_count !== 2 ||
+        retry.cases.resilient.capture_count !== 1 || Object.values(retry.cases).some(record =>
+          record.provider_records.length !== record.capture_count ||
+          record.provider_records.some(payment => payment.status !== "succeeded" ||
+            payment.amount !== retry.expected_amount || payment.currency !== currency))) {
+      throw new Error("Unexpected recorded comparison");
     }
-    section.replaceChildren(el("p", "Verified in Stripe sandbox · " + retry.recorded_date, "status-ready"),
-      el("h3", "Duplicate payment after a lost response"),
-      el("p", "Expected one successful " + money(retry.expected_amount, currency) + " payment for each sample order. Stripe confirmed the following actual captures."),
-      comparison, scroll, el("p", Object.values(retry.cases).reduce((sum, record) => sum + record.capture_count, 0) + " genuine Stripe test captures were independently verified across this comparison. The store with safeguards captured only one payment."), details,
+    const trace = el("ol", undefined, "payment-trace");
+    for (const [label, explanation] of [
+      ["Customer pays", "Stripe accepts " + money(retry.expected_amount, currency) + " for one order."],
+      ["Response lost", "Faultline hides the confirmation from the store."],
+      ["Store retries", "A new payment key charges again. Reusing the original key returns the first payment."]
+    ]) {
+      const step = el("li");
+      step.append(el("strong", label), el("p", explanation));
+      trace.append(step);
+    }
+    const inspect = el("button", "View Stripe evidence →", "inspect-record");
+    inspect.dataset.view = "evidence";
+    const source = el("div", undefined, "record-source");
+    source.append(el("span", "Recorded Stripe sandbox test · " + retry.recorded_date), inspect);
+    byId("proof").replaceChildren(source, el("h1", "One order. Two payments."),
+      el("p", "Faultline tested how two sample stores handle the same lost payment response. Only one charged twice."),
+      trace, comparison);
+    byId("field-notes").replaceChildren(el("h2", "Independent integrations"),
+      el("p", "Pay for Rails kept one charge after a repeated notification. The FastAPI demo store fulfilled once. Both passed the scenarios tested."),
+      el("p", "No previously unknown external defect was found. See Stripe evidence for coverage and limitations.", "hint"));
+    section.replaceChildren(scroll, details,
       el("h3", "Independent payment applications"),
       el("p", "Pay for Rails passed the tested scenario. One " + money(pay.provider.amount, pay.provider.currency) + " sandbox charge remained after repeat notification handling; local records matched the provider."),
       el("p", "The independent FastAPI demo store recorded one " + money(store.amount_received, store.currency) + " successful test payment and " + store.fulfillment_count + " fulfillment after repeated notification delivery. Checkout retry returned the same PaymentIntent."),
-      el("p", "The Pay experiment did not cover " + pay.unsupported.map(human).join(", ") + ". The demo store's Stripe event was retrieved and locally re-signed. These findings apply to the tested scenarios; no previously unknown external defect was discovered.", "hint"));
-  }).catch(() => setStatus(byId("verified-stripe-result"), "Saved Stripe evidence could not be loaded. No Stripe request was attempted.", true));
+      el("p", "The Pay experiment did not cover " + pay.unsupported.map(human).join(", ") + ". The demo store's Stripe event was retrieved and locally re-signed. Refunds, concurrent delivery and recovery were outside that store test. These findings apply to the tested scenarios, and no previously unknown external defect was discovered.", "hint"));
+  }).catch(() => {
+    for (const id of ["proof", "verified-stripe-result"]) {
+      byId(id).replaceChildren(el("p", "Recorded Stripe results unavailable. Reload to retry. The simulation is still available.", "status-error"));
+    }
+  });
 }
-
 /* The introduction uses the same demo endpoint and result renderer as the workbench. */
 const tour = byId("onboarding");
 const tourContent = byId("tour-content");
@@ -1227,13 +1288,20 @@ async function runTourExperiment() {
   tourRunning = true; tourRun = null; tourError = "";
   const request = ++selection;
   byId("demo").disabled = true;
-  renderTour();
+  resultMessage("Running sample simulation…", "Exploring and comparing sample stores.");
+  renderTour("tour-heading");
   try {
     const run = await fetchDemo();
     tourRun = run;
-    if (request === selection) showRun(run);
-    if (!publicDemo) await showHistory();
-  } catch (error) { tourError = error.message; }
+    if (request === selection) {
+      showRun(run);
+      setStatus(byId("status"), "Sample simulation complete. Comparison ready.");
+    }
+    if (!publicDemo) void showHistory();
+  } catch (error) {
+    tourError = error.message;
+    if (request === selection) resultMessage("Demo could not load", tourError, true);
+  }
   finally {
     tourRunning = false;
     byId("demo").disabled = false;
@@ -1297,10 +1365,11 @@ function renderTour(focusId) {
 }
 function goTour(direction) {
   if (tourStep + direction < 0) return;
-  if (tourStep + direction >= tourTitles.length) { finishTour("overview"); return; }
+  if (tourStep + direction >= tourTitles.length) { finishTour(); return; }
   tourStep += direction; renderTour("tour-heading"); window.scrollTo(0, 0);
 }
-function finishTour(destination = "overview") {
+function finishTour(destination = location.hash.slice(1)) {
+  if (!byId(destination)?.hasAttribute("data-screen")) destination = "overview";
   try { localStorage.setItem(tourPreference, "yes"); } catch {}
   tour.hidden = true;
   byId("dashboard-shell").hidden = false;
@@ -1310,7 +1379,9 @@ function finishTour(destination = "overview") {
   section.focus({preventScroll: true});
 }
 function startTour() {
+  tour.classList.remove("quick-start");
   tourStep = 0; purchaseStep = 0; normalStage = 0;
+  if (!tourRunning) { tourRun = null; tourError = ""; }
   tour.hidden = false; byId("dashboard-shell").hidden = true;
   renderTour("tour-heading"); window.scrollTo(0, 0);
 }
@@ -1323,10 +1394,37 @@ document.querySelector(".skip-link").addEventListener("click", event => {
 });
 document.addEventListener("keydown", event => {
   if (tour.hidden || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (tour.classList.contains("quick-start")) {
+    if (event.key === "Escape" || (event.key === "Enter" && event.target.id === "tour-heading")) {
+      event.preventDefault();
+      finishTour();
+    }
+    return;
+  }
   if (event.key === "Enter" && event.target.id === "tour-heading") { event.preventDefault(); goTour(1); }
   if (event.key === "Escape") { event.preventDefault(); finishTour(); }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); goTour(event.key === "ArrowLeft" ? -1 : 1); }
 });
 let tourCompleted = false;
 try { tourCompleted = localStorage.getItem(tourPreference) === "yes"; } catch {}
-if (!tourCompleted) startTour();
+if (!tourCompleted) {
+  tour.classList.add("quick-start");
+  tour.hidden = false;
+  byId("dashboard-shell").hidden = true;
+  const copy = el("div", undefined, "tour-copy");
+  const heading = el("h1", "What if a payment succeeds but the store never finds out?");
+  heading.tabIndex = -1;
+  heading.id = "tour-heading";
+  copy.append(heading, el("p", "Faultline tests how checkout handles interruptions and shows you the steps that caused a failure.", "lead"),
+    tourButton("Explore Faultline", () => finishTour(), true));
+  const sample = el("div", undefined, "receipt");
+  const list = el("ol");
+  for (const [label, value] of [["Customer pays", "$49.99"], ["Response lost", "No confirmation"], ["Store retries", "New payment key"], ["Customer charged twice", "$99.98"]]) {
+    const row = el("li");
+    row.append(el("span", label), el("strong", value));
+    list.append(row);
+  }
+  sample.append(el("small", "Illustrative checkout · One order"), list);
+  tourContent.replaceChildren(copy, sample);
+  heading.focus({preventScroll:true});
+}

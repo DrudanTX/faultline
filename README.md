@@ -6,14 +6,17 @@ A successful payment is only half the job. The merchant still needs to record it
 and fulfill the right order exactly once, even when responses disappear and events
 arrive twice. Faultline explores payment schedules, checks independently observed provider and application records, and produces reproducible counterexamples. Start with the built-in sample stores or connect an authorized local Python application.
 
+[Try the public demo](https://faultlinepayments.vercel.app/) in your browser without installing anything.
+Choose **Explore Faultline** to see the recorded Stripe comparison, then **Run Discovery Demo** to simulate duplicate fulfillment.
+Open **Stripe evidence** for the previously recorded sandbox comparison.
+
 In the recorded demo, seeded exploration found **two fulfillments for one
 payment**, shortened the schedule from **five operations to four**, and replayed
 it against the resilient fixture, which fulfilled once. The generated pytest
 assertion passes on the resilient fixture and fails on the vulnerable fixture.
-See the [recorded HTML report](evidence/report.html), [JSON evidence](evidence/report.json),
-and [current console screenshot](evidence/console-current.png).
+See the [recorded HTML report](evidence/report.html) and [JSON evidence](evidence/report.json).
 
-![Faultline dashboard showing a minimized duplicate-fulfillment case](evidence/console-current.png)
+![Recorded Stripe sandbox comparison showing $99.98 versus $49.99 for one order](docs/public-demo.png)
 
 ## Quickstart
 
@@ -34,8 +37,8 @@ make demo
 make dev
 ```
 
-Open [127.0.0.1:8765](http://127.0.0.1:8765) and click **Try a Demo** or open
-the saved run. The console reads the same SQLite evidence as the CLI and shows
+Open [127.0.0.1:8765](http://127.0.0.1:8765). On first visit, choose **Explore Faultline**, then **Run Discovery Demo**, or
+open the latest saved run under **Overview**. The console reads the same SQLite evidence as the CLI and shows
 expected and actual outcomes, the minimized schedule, and the causal graph.
 
 For a native installation without uv, create an environment with

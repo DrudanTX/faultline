@@ -124,15 +124,16 @@ def explore_replays[Case: ReplayCase](
             if key not in families:
                 families.add(key)
                 result.findings.append((execution, violation))
+        faults_used = sum(action in FAULTS for action in schedule)
+        key_hash = execution.state_key(faults_used)
+        seen = key_hash in known
+        known.add(key_hash)
         if violations and stop_first:
             result.reason = "first_failure"
             break
-        faults_used = sum(action in FAULTS for action in schedule)
-        key_hash = execution.state_key(faults_used)
-        if prune and key_hash in known and algorithm == "bfs":
+        if prune and seen and algorithm == "bfs":
             result.pruned += 1
             continue
-        known.add(key_hash)
         if len(schedule) == budget.depth:
             continue
         enabled = [
